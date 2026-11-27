@@ -2,7 +2,7 @@
 // - vlastní soubory: network-first (online vždy aktuální verze, offline z cache)
 // - CDN (Tailwind, Firebase SDK – pevné verze v URL): cache-first
 // - Firestore / Auth API: neřeší se, offline data obsluhuje Firestore SDK samo
-const VERSION = 'v17';
+const VERSION = 'v18';
 const CACHE = `dochazka-${VERSION}`;
 
 const SHELL = [
@@ -16,6 +16,7 @@ const SHELL = [
   './js/firebase.js',
   './js/firebase-config.js',
   './js/i18n.js',
+  './js/motion.js',
   './js/i18n/cs.js',
   './js/i18n/en.js',
   './js/onboarding.js',

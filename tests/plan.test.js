@@ -9,7 +9,7 @@ import {
   rulesFromSettings, switchAnchorMode, timeWarnings, validateOverride, bulkClearFixed, isEmptyOverride,
   applyRuleChange, ruleChangeImpact, isRuleChange, mergeClearFixed, RULES_SINCE_EVER, holidayChangeImpact,
   CORE_WARNING_KEYS, canEditOverride, bankZeroing, dayProgress, SETTINGS_EXAMPLES, applyExample, samplePlan,
-  bulkRelaxAnchor, anchorRelaxSuggestion, balanceMonth,
+  bulkRelaxAnchor, anchorRelaxSuggestion, balanceMonth, absenceRange, RANGE_MAX_DAYS,
 } from '../js/plan.js';
 import {
   dayResult, monthFund, configureHolidays, holidaysEnabled,
@@ -1010,4 +1010,32 @@ test('dopad změny pravidel bez přenosu: jen zůstatek aktuálního měsíce', 
   // svátky: stejné období
   const hol = holidayChangeImpact({ records: [work('2025-12-24', '08:00', '12:00'), work('2025-11-03', '06:00', '15:30')], settings: s, enabled: false, asOf: '2025-12-10' });
   assert.deepEqual(hol, { balanceBefore: 4 * H, balanceAfter: -4 * H, affectedDays: 1 });
+});
+
+// ---------------------------------------------------------------------------
+// Nepřítomnost v rozsahu od–do
+// ---------------------------------------------------------------------------
+test('rozsah dovolené: jen pracovní dny, víkend se přeskočí, tvar záznamu jako saveDay', () => {
+  const r = absenceRange({ from: '2027-02-05', to: '2027-02-09', type: 'vacation', records: [] });
+  assert.equal(r.error, null);
+  assert.deepEqual(r.ops.map((o) => o.date), ['2027-02-05', '2027-02-08', '2027-02-09']);
+  assert.equal(r.skippedOff, 2);
+  assert.deepEqual(r.ops[0].after, {
+    date: '2027-02-05', type: 'vacation', arrival: null, departure: null, absenceHours: null, filled: false, note: '',
+  });
+  assert.equal(r.ops[0].before, null);
+  // celodenní dovolená započte fond dne a nemění banku
+  const res = dayResult(r.ops[0].after);
+  assert.equal(res.credited, 8 * H);
+  assert.equal(res.bankDelta, 0);
+});
+
+test('rozsah: stejný celodenní typ se nezapisuje znovu, chyby rozsahu', () => {
+  const records = [{ date: '2027-02-08', type: 'sick', note: 'x' }];
+  const r = absenceRange({ from: '2027-02-08', to: '2027-02-09', type: 'sick', records });
+  assert.deepEqual(r.ops.map((o) => o.date), ['2027-02-09']);
+  assert.equal(absenceRange({ from: '2027-02-09', to: '2027-02-08', type: 'sick', records: [] }).error.key, 'range.error.order');
+  assert.equal(absenceRange({ from: '2027-02-01', to: '2027-02-02', type: 'comp', records: [] }).error.key, 'error.unknownType');
+  assert.equal(absenceRange({ from: '2027-01-01', to: '2027-12-31', type: 'sick', records: [] }).error.key, 'range.error.tooLong');
+  assert.ok(RANGE_MAX_DAYS >= 31);
 });

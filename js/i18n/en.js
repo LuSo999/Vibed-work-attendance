@@ -341,7 +341,7 @@ export default {
   // Plan – table and summary
   'plan.titlePrefix': 'Plan:',
   'plan.bulkClear': 'Clear fixed times in a range…',
-  'plan.tableHint': 'Times of future days (in italics) are planned, past days show actual times. Tap today or a future day to set an exception (vacation, doctor, fixed arrival/departure or hours). A past day opens the attendance editor.',
+  'plan.tableHint': 'Times in italics are planned, the others are actual. Tap today or a future day to set an exception (fixed arrival/departure, hours, note); a past day opens the attendance editor. Swipe sideways to change the month.',
   'summary.fund': 'Required',
   'summary.worked': 'Worked',
   'summary.workedSub': 'actual',
@@ -621,7 +621,7 @@ export default {
   'onboarding.done.fixedDays': { one: '{count} day with a fixed departure in two weeks', other: '{count} days with a fixed departure in two weeks' },
   'onboarding.done.holidaysOn': 'Czech public holidays on',
   'onboarding.done.holidaysOff': 'Czech public holidays off',
-  'onboarding.done.openPlan': 'Save and open the Plan',
+  'onboarding.done.openPlan': 'Save and open the Month',
   'onboarding.done.again': 'You can run the wizard again any time with the question mark in the top bar.',
   // Anchor strength
   'settings.anchorStrength': 'Anchor strength',
@@ -675,4 +675,22 @@ export default {
   'bank.titleMonth': 'Overtime this month',
   'bank.toolsSummary': 'Withdrawals and time off from the bank',
   'bank.emptyMonth': 'There is no overtime to take this month (overtime is not carried over between months).',
+  // Vacation / sick leave from–to
+  'range.open': 'Vacation / sick from–to',
+  'range.title': 'Vacation or sick leave',
+  'range.intro': 'Records whole days of absence in a range. Weekends and holidays are skipped.',
+  'range.save': 'Record',
+  'range.preview': { one: '{count} work day will be recorded: {type}', other: '{count} work days will be recorded: {type}' },
+  'range.skippedOff': { one: '{count} day off (weekend/holiday) is skipped.', other: '{count} days off (weekend/holiday) are skipped.' },
+  'range.replaced': { one: '{count} day already has a record – it will be replaced.', other: '{count} days already have a record – they will be replaced.' },
+  'range.kept': { one: '{count} day with recorded attendance is kept: {dates}', other: '{count} days with recorded attendance are kept: {dates}' },
+  'range.saved': { one: '{count} day recorded: {type}', other: '{count} days recorded: {type}' },
+  'range.error.order': 'The end of the range must be after its start.',
+  'range.error.tooLong': 'The range can be at most {max} days.',
+  // Merged month
+  'month.more': 'More actions',
+  'month.legend': 'Legend',
+  'month.legendActual': 'actual',
+  'month.legendPlan': 'remaining by plan',
+  'month.legendDelta': 'Under the hours in the Actual column is the change of the overtime bank: green + when the day added over the fund, red − when it took from it.',
 };

@@ -34,7 +34,7 @@ export function toast(message, kind = 'success', { action = null, duration = nul
   const colors = kind === 'error'
     ? 'bg-red-600 text-white'
     : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900';
-  el.className = `pointer-events-auto flex max-w-sm items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg transition-all duration-300 opacity-0 translate-y-2 ${colors}`;
+  el.className = `pointer-events-auto flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold shadow-[0_12px_32px_-12px_rgb(15_23_42/.5)] transition-all duration-300 ease-out opacity-0 translate-y-3 scale-95 ${colors}`;
   const text = document.createElement('span');
   text.textContent = message;
   el.append(text);
@@ -54,7 +54,7 @@ export function toast(message, kind = 'success', { action = null, duration = nul
     el.append(btn);
   }
   $('#toasts').append(el);
-  requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+  requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-3', 'scale-95'));
   setTimeout(hide, duration ?? (action ? 8000 : kind === 'error' ? 6000 : 2500));
 }
 
@@ -65,9 +65,9 @@ export function confirmDialog(text, okLabel = t('common.confirm'), { danger = tr
   const ok = $('#dlg-confirm-ok');
   ok.textContent = okLabel;
   ok.classList.toggle('bg-red-600', danger);
-  ok.classList.toggle('hover:bg-red-700', danger);
+  ok.classList.toggle('hover:bg-red-500', danger);
   ok.classList.toggle('bg-indigo-600', !danger);
-  ok.classList.toggle('hover:bg-indigo-700', !danger);
+  ok.classList.toggle('hover:bg-indigo-500', !danger);
   dlg.returnValue = '';
   dlg.showModal();
   return new Promise((resolve) => {

@@ -29,48 +29,146 @@
       theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] } } },
     };
   </script>
+  <style type="text/tailwindcss">
+    /* ------------------------------------------------------------------
+       Designový systém: plochy, tlačítka, pole, štítky (jedno místo pro vzhled)
+       ------------------------------------------------------------------ */
+    @layer components {
+      .card { @apply rounded-3xl bg-white shadow-[0_1px_2px_rgb(15_23_42/.04),0_12px_32px_-16px_rgb(15_23_42/.14)] ring-1 ring-slate-900/[.06] dark:bg-slate-900 dark:shadow-none dark:ring-white/[.07]; }
+      .card-muted { @apply rounded-3xl bg-slate-100/70 ring-1 ring-slate-900/[.04] dark:bg-slate-900/50 dark:ring-white/[.05]; }
+      .btn { @apply inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-[transform,background-color,box-shadow,opacity] duration-150 active:scale-[.97] disabled:pointer-events-none disabled:opacity-45; }
+      .btn-primary { @apply btn bg-indigo-600 text-white shadow-[0_6px_16px_-6px_rgb(79_70_229/.6)] hover:bg-indigo-500; }
+      .btn-soft { @apply btn bg-slate-900/[.05] text-slate-700 hover:bg-slate-900/[.09] dark:bg-white/[.07] dark:text-slate-200 dark:hover:bg-white/[.12]; }
+      .btn-ghost { @apply btn text-slate-600 hover:bg-slate-900/[.05] dark:text-slate-300 dark:hover:bg-white/[.07]; }
+      .btn-icon { @apply btn h-11 w-11 px-0; }
+      .chip { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4; }
+      .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[.08em] text-slate-500 dark:text-slate-400; }
+      .menu { @apply absolute right-0 z-30 mt-2 w-64 origin-top-right rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/[.08] dark:bg-slate-800 dark:ring-white/10; }
+      .menu-item { @apply flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-700/70; }
+    }
+  </style>
   <style>
-    :root { color-scheme: light; }
+    :root {
+      color-scheme: light;
+      --ease-out: cubic-bezier(.22, 1, .36, 1);
+      --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+      --dur-fast: 160ms;
+      --dur: 260ms;
+    }
     .dark { color-scheme: dark; }
     [hidden] { display: none !important; }
     body { -webkit-tap-highlight-color: transparent; }
     .tabular { font-variant-numeric: tabular-nums; }
-    dialog::backdrop { background: rgb(15 23 42 / .55); backdrop-filter: blur(2px); }
+    :focus-visible { outline: 2px solid rgb(99 102 241); outline-offset: 2px; border-radius: .75rem; }
+
+    /* Pole formulářů – jednotný vzhled bez opakování tříd v HTML */
+    input:not([type=checkbox]):not([type=radio]), select, textarea {
+      transition: border-color var(--dur-fast), box-shadow var(--dur-fast), background-color var(--dur-fast);
+    }
+    input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus {
+      outline: none; border-color: rgb(99 102 241); box-shadow: 0 0 0 4px rgb(99 102 241 / .18);
+    }
+
+    /* ---------- Dialogy: stage the focus (pozadí ustoupí, dialog vystoupí) ---------- */
+    dialog { border: 0; }
+    dialog::backdrop { background: rgb(15 23 42 / .45); backdrop-filter: blur(6px) saturate(.9); }
+    dialog[open] { animation: dlg-in var(--dur) var(--ease-out); }
+    dialog[open]::backdrop { animation: fade-in var(--dur) var(--ease-out); }
+    dialog.closing { animation: dlg-out 180ms var(--ease-out) forwards; }
+    dialog.closing::backdrop { animation: fade-out 180ms var(--ease-out) forwards; }
+    body.staged #screen-app { transform: scale(.985); filter: saturate(.85); }
+    #screen-app { transition: transform var(--dur) var(--ease-out), filter var(--dur) var(--ease-out); transform-origin: 50% 0; }
+    @keyframes dlg-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+    @keyframes dlg-out { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+    @keyframes fade-in { from { opacity: 0; } }
+    @keyframes fade-out { to { opacity: 0; } }
+
     /* Spodní list na mobilu, modální okno od šířky 768 px */
     dialog.sheet { max-height: 90vh; overflow-y: auto; scroll-padding-top: 7rem; scroll-padding-bottom: 5rem; }
+    @media (max-width: 767px) {
+      dialog.sheet { margin: auto 0 0; max-width: 100%; width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+        padding-bottom: env(safe-area-inset-bottom, 0px); }
+      dialog.sheet[open] { animation: sheet-in 320ms var(--ease-out); }
+      dialog.sheet.closing { animation: sheet-out 200ms var(--ease-out) forwards; }
+    }
+    @keyframes sheet-in { from { transform: translateY(100%); } }
+    @keyframes sheet-out { to { transform: translateY(100%); } }
+    .sheet-grip { display: block; width: 2.5rem; height: .3rem; margin: 0 auto .5rem; border-radius: 9999px; background: rgb(148 163 184 / .5); touch-action: none; }
+    @media (min-width: 768px) { .sheet-grip { display: none; } }
+
+    /* ---------- Pulse to confirm ---------- */
+    .pulse { animation: pulse-pop 420ms var(--ease-spring); }
+    .pulse::after { content: ''; position: absolute; inset: 0; border-radius: inherit; animation: pulse-ring 700ms var(--ease-out); pointer-events: none;
+      box-shadow: 0 0 0 0 currentColor; }
+    @keyframes pulse-pop { 0% { transform: scale(1); } 35% { transform: scale(.94); } 70% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    @keyframes pulse-ring { from { box-shadow: 0 0 0 0 var(--pulse, rgb(16 185 129 / .55)); } to { box-shadow: 0 0 0 18px rgb(16 185 129 / 0); } }
+    .flash { animation: flash 900ms var(--ease-out); }
+    @keyframes flash { 0% { background-color: rgb(16 185 129 / .22); } 100% { background-color: transparent; } }
+
+    /* ---------- Crossfade ikon s rozostřením ---------- */
+    .icon-swap { position: relative; display: inline-grid; place-items: center; }
+    .icon-swap > * { grid-area: 1 / 1; transition: opacity 220ms var(--ease-out), filter 220ms var(--ease-out), transform 280ms var(--ease-spring); }
+    .icon-swap > :not(.on) { opacity: 0; filter: blur(4px); transform: scale(.55) rotate(-30deg); }
+
+    /* ---------- Reveal with masks (přepnutí záložky / měsíce) ---------- */
+    .reveal { animation: reveal 420ms var(--ease-out); -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 75%);
+      mask-image: linear-gradient(to bottom, #000 45%, transparent 75%); -webkit-mask-size: 100% 300%; mask-size: 100% 300%;
+      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+    @keyframes reveal { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; transform: translateY(6px); }
+      to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+    .slide-left { animation: slide-left 300ms var(--ease-out); }
+    .slide-right { animation: slide-right 300ms var(--ease-out); }
+    @keyframes slide-left { from { opacity: 0; transform: translateX(28px); } }
+    @keyframes slide-right { from { opacity: 0; transform: translateX(-28px); } }
+
+    /* Spodní navigace: plovoucí indikátor aktivní záložky */
+    #nav-indicator { transition: transform 360ms var(--ease-spring), width 360ms var(--ease-spring); }
+
+    /* Postup: skutečnost + plán (šrafovaně) */
+    .bar-plan { background-image: repeating-linear-gradient(135deg, rgb(99 102 241 / .35) 0 6px, rgb(99 102 241 / .15) 6px 12px); }
+    .bar-fill { transition: width 600ms var(--ease-out); }
+
+    /* Načítání: jemný shimmer místo točícího se kolečka */
+    .shimmer { background: linear-gradient(90deg, rgb(148 163 184 / .15) 0%, rgb(148 163 184 / .3) 50%, rgb(148 163 184 / .15) 100%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
     /* Kompaktní pohledy (?view=compact | ?view=quick, např. ze zkratky na ploše) */
     body.view-compact [data-hide-compact], body.view-quick [data-hide-quick] { display: none !important; }
     body.view-compact main, body.view-quick main { max-width: 360px; padding-bottom: 1.5rem; }
-    body.view-compact #tab-overview { gap: .75rem; }
     body.view-compact #tab-overview > * + * { margin-top: .75rem; }
     body.view-compact #bank-balance { font-size: 1.875rem; line-height: 2.25rem; }
     #view-exit { display: none; }
     body.view-compact #view-exit, body.view-quick #view-exit { display: block; }
-    @media (max-width: 767px) {
-      dialog.sheet { margin: auto 0 0; max-width: 100%; width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
-        padding-bottom: env(safe-area-inset-bottom, 0px); }
-    }
-    .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
+
+    .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + .25rem); }
     input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
     .dark input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
     /* Nápis „Docházka“ se srdíčkem místo „o“ */
-    .wordmark { font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+    .wordmark { font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
     .wordmark-heart { display: inline-block; width: .62em; height: .62em; margin: 0 .03em; vertical-align: -.02em; color: #f43f5e; }
+    .wordmark:hover .wordmark-heart { animation: beat 900ms var(--ease-out); }
+    @keyframes beat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.25); } 40% { transform: scale(.95); } 60% { transform: scale(1.12); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after, dialog::backdrop { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+      body.staged #screen-app { transform: none; }
+    }
   </style>
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+<body class="min-h-screen bg-slate-100 text-slate-900 antialiased selection:bg-indigo-200 dark:bg-slate-950 dark:text-slate-100 dark:selection:bg-indigo-800">
 
   <!-- ===== Načítání ===== -->
-  <section id="screen-loading" class="flex min-h-screen items-center justify-center">
-    <div class="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
-      <div class="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600"></div>
-      <p data-i18n="common.loading"></p>
-    </div>
+  <section id="screen-loading" class="mx-auto max-w-3xl space-y-4 px-4 pt-16" aria-busy="true">
+    <p class="sr-only" data-i18n="common.loading"></p>
+    <div class="shimmer h-8 w-40 rounded-xl"></div>
+    <div class="shimmer h-32 rounded-3xl"></div>
+    <div class="shimmer h-20 rounded-3xl"></div>
+    <div class="shimmer h-56 rounded-3xl"></div>
   </section>
 
   <!-- ===== Chybějící konfigurace ===== -->
   <section id="screen-setup" class="mx-auto max-w-xl px-4 py-10" hidden>
-    <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+    <div class="card p-6">
       <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-2xl dark:bg-amber-900/40">⚙️</div>
       <h1 class="text-xl font-bold" data-i18n="setup.title"></h1>
       <p class="mt-2 text-slate-600 dark:text-slate-400">
@@ -99,7 +197,7 @@
           <button type="button" data-set-lang="en" class="lang-btn rounded-full px-3 py-1 font-medium" data-i18n="lang.en"></button>
         </div>
       </div>
-      <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+      <div class="card p-6">
         <button id="btn-google" type="button" class="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 font-medium hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700">
           <svg class="h-5 w-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
           <span data-i18n="auth.google"></span>
@@ -116,7 +214,7 @@
           </label>
           <p id="auth-error" class="text-sm text-red-600 dark:text-red-400" hidden></p>
           <p id="auth-info" class="text-sm text-emerald-600 dark:text-emerald-400" hidden></p>
-          <button id="btn-auth-submit" type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"></button>
+          <button id="btn-auth-submit" type="submit" class="btn-primary w-full"></button>
         </form>
         <div class="mt-4 flex justify-between text-sm">
           <button id="btn-auth-toggle" type="button" class="text-indigo-600 hover:underline dark:text-indigo-400"></button>
@@ -128,66 +226,78 @@
 
   <!-- ===== Aplikace ===== -->
   <section id="screen-app" hidden>
-    <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-slate-800 dark:bg-slate-900/85" style="padding-top: env(safe-area-inset-top, 0px)">
-      <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+    <header class="sticky top-0 z-20 bg-slate-100/80 backdrop-blur-xl dark:bg-slate-950/80" style="padding-top: env(safe-area-inset-top, 0px)">
+      <div class="mx-auto flex max-w-3xl items-center gap-2 px-4 py-2.5">
         <span class="wordmark text-xl sm:text-2xl" role="img" data-i18n-attr="aria-label:brand.name"><span data-i18n="brand.before"></span><svg class="wordmark-heart" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span data-i18n="brand.after"></span></span>
-        <nav class="ml-4 hidden gap-1 md:flex" data-i18n-attr="aria-label:nav.label" data-hide-compact data-hide-quick>
-          <button data-tab="overview" class="tab-btn rounded-lg px-3 py-1.5 text-sm font-medium" data-i18n="nav.overview"></button>
-          <button data-tab="month" class="tab-btn rounded-lg px-3 py-1.5 text-sm font-medium" data-i18n="nav.month"></button>
-          <button data-tab="plan" class="tab-btn rounded-lg px-3 py-1.5 text-sm font-medium" data-i18n="nav.plan"></button>
-          <button data-tab="bank" class="tab-btn rounded-lg px-3 py-1.5 text-sm font-medium" data-i18n="nav.bank"></button>
+        <nav class="relative ml-4 hidden rounded-2xl bg-slate-900/[.05] p-1 md:flex dark:bg-white/[.06]" data-i18n-attr="aria-label:nav.label" data-hide-compact data-hide-quick>
+          <button data-tab="overview" class="tab-btn relative z-10 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors" data-i18n="nav.overview"></button>
+          <button data-tab="month" class="tab-btn relative z-10 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors" data-i18n="nav.month"></button>
+          <button data-tab="bank" class="tab-btn relative z-10 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors" data-i18n="nav.bank"></button>
         </nav>
-        <div class="ml-auto flex items-center gap-1">
-          <span id="sync-status" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium" role="status" aria-live="polite"><span id="sync-icon" aria-hidden="true"></span><span id="sync-label" class="max-[349px]:sr-only"></span></span>
+        <div class="ml-auto flex items-center gap-0.5">
+          <span id="sync-status" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" role="status" aria-live="polite">
+            <span id="sync-icon" class="icon-swap h-3.5 w-3.5" aria-hidden="true">
+              <svg data-sync="saved" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" clip-rule="evenodd"/></svg>
+              <svg data-sync="pending" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5 animate-spin [animation-duration:1.6s]"><path stroke-linecap="round" d="M10 3a7 7 0 1 1-7 7"/></svg>
+              <svg data-sync="offline" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5"><path stroke-linecap="round" d="M3 3l14 14M6.5 9.2A5 5 0 0 1 10 8m3.5 1.2a5 5 0 0 1 1 1M3.5 6.6A9 9 0 0 1 8 4.4m4 0a9 9 0 0 1 4.5 2.2M10 14h.01"/></svg>
+            </span><span id="sync-label" class="max-[379px]:sr-only"></span></span>
           <div class="relative">
-            <button id="btn-help" type="button" class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-100 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-800" aria-haspopup="true" aria-expanded="false" aria-controls="help-menu" data-i18n-attr="title:help.title;aria-label:help.title">?</button>
-            <div id="help-menu" class="absolute right-0 z-30 mt-2 w-60 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700" hidden>
-              <button id="btn-onboarding" type="button" class="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700" data-i18n="help.onboarding"></button>
-              <a data-readme-link target="_blank" rel="noopener" class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700" data-i18n="menu.help"></a>
+            <button id="btn-help" type="button" class="btn-icon btn-ghost font-bold" aria-haspopup="true" aria-expanded="false" aria-controls="help-menu" data-i18n-attr="title:help.title;aria-label:help.title">?</button>
+            <div id="help-menu" class="menu" hidden>
+              <button id="btn-onboarding" type="button" class="menu-item" data-i18n="help.onboarding"></button>
+              <a data-readme-link target="_blank" rel="noopener" class="menu-item" data-i18n="menu.help"></a>
             </div>
           </div>
-          <button id="btn-lang" type="button" class="rounded-lg px-2 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"></button>
-          <button id="btn-theme" type="button" class="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"></button>
+          <button id="btn-lang" type="button" class="btn-icon btn-ghost text-xs font-bold uppercase tracking-wide"></button>
+          <button id="btn-theme" type="button" class="btn-icon btn-ghost">
+            <span class="icon-swap h-5 w-5" aria-hidden="true">
+              <svg data-theme-icon="system" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path stroke-linecap="round" d="M8.5 20h7M12 16.5V20"/></svg>
+              <svg data-theme-icon="light" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.2-6.7-1.4 1.4M6.7 17.3l-1.4 1.4m0-13.4 1.4 1.4m10.6 10.6 1.4 1.4"/></svg>
+              <svg data-theme-icon="dark" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+            </span>
+          </button>
           <div class="relative">
-            <button id="btn-user" type="button" class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300" aria-haspopup="true"></button>
-            <div id="user-menu" class="absolute right-0 mt-2 w-60 rounded-xl bg-white p-2 shadow-lg ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700" hidden>
+            <button id="btn-user" type="button" class="ml-1 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 ring-2 ring-white transition active:scale-95 dark:bg-indigo-900/60 dark:text-indigo-300 dark:ring-slate-900" aria-haspopup="true"></button>
+            <div id="user-menu" class="menu" hidden>
               <p id="user-email" class="truncate px-3 py-2 text-sm text-slate-500 dark:text-slate-400"></p>
-              <button id="btn-logout" type="button" class="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700" data-i18n="menu.logout"></button>
+              <button id="btn-logout" type="button" class="menu-item" data-i18n="menu.logout"></button>
             </div>
           </div>
         </div>
       </div>
     </header>
 
-    <main class="mx-auto max-w-3xl px-4 pb-28 pt-4 md:pb-10">
+    <main class="mx-auto max-w-3xl px-4 pb-32 pt-3 md:pb-12">
 
       <!-- ---------- Přehled ---------- -->
-      <div id="tab-overview" class="space-y-4">
+      <div id="tab-overview" class="space-y-4" data-tab-panel>
         <div id="overview-week" class="flex flex-wrap items-center gap-2" data-hide-compact data-hide-quick></div>
-        <div data-hide-quick class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white shadow-lg shadow-indigo-600/20">
+
+        <div data-hide-quick class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 p-5 text-white shadow-[0_18px_40px_-18px_rgb(79_70_229/.8)]">
+          <div class="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
           <p id="bank-title" class="text-sm font-medium text-indigo-100"></p>
-          <p id="bank-balance" class="tabular mt-1 text-4xl font-bold tracking-tight">–</p>
-          <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-indigo-100" data-hide-compact>
+          <p id="bank-balance" class="tabular mt-1 text-[2.75rem] font-bold leading-none tracking-tight">–</p>
+          <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-indigo-100" data-hide-compact>
             <span><span data-i18n="bank.thisMonth"></span> <b id="bank-month" class="tabular text-white">–</b></span>
             <span><span data-i18n="bank.monthFund"></span> <b id="bank-fund" class="tabular text-white">–</b></span>
           </div>
         </div>
 
-        <details id="bank-more" data-hide-compact data-hide-quick class="rounded-2xl bg-slate-50 ring-1 ring-slate-200 dark:bg-slate-900/60 dark:ring-slate-800" hidden>
-          <summary class="cursor-pointer select-none px-4 py-3 text-sm font-medium text-indigo-600 dark:text-indigo-400" data-i18n="bank.toolsSummary"></summary>
+        <details id="bank-more" data-hide-compact data-hide-quick class="card-muted" hidden>
+          <summary class="flex min-h-11 cursor-pointer select-none items-center px-4 text-sm font-semibold text-indigo-600 dark:text-indigo-400" data-i18n="bank.toolsSummary"></summary>
           <div id="bank-more-body" class="px-3 pb-3"></div>
         </details>
 
-        <div id="today-plan" data-hide-quick class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+        <div id="today-plan" data-hide-quick class="card p-4">
           <div class="flex flex-wrap items-center gap-3">
             <div class="min-w-0 flex-1">
-              <p id="today-plan-title" class="font-semibold"></p>
+              <p id="today-plan-title" class="text-[15px] font-semibold"></p>
               <p id="today-plan-sub" class="text-sm text-slate-500 dark:text-slate-400"></p>
             </div>
-            <button id="btn-use-plan" type="button" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" data-i18n="today.usePlan"></button>
+            <button id="btn-use-plan" type="button" class="btn-soft text-indigo-700 dark:text-indigo-300" data-i18n="today.usePlan"></button>
           </div>
-          <div id="today-zero" class="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm dark:bg-slate-800/60" hidden>
-            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold"><span id="today-zero-title"></span><span id="today-zero-estimate" class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" hidden></span></p>
+          <div id="today-zero" class="mt-3 rounded-2xl bg-slate-50 px-3.5 py-3 text-sm dark:bg-slate-800/60" hidden>
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold"><span id="today-zero-title"></span><span id="today-zero-estimate" class="chip bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" hidden></span></p>
             <p id="today-zero-sub" class="text-xs text-slate-500 dark:text-slate-400"></p>
             <p id="today-zero-fixed" class="tabular mt-1 text-xs font-medium" hidden></p>
             <ul id="today-zero-warnings" class="mt-1 space-y-0.5 text-xs text-amber-700 dark:text-amber-400" hidden></ul>
@@ -195,43 +305,47 @@
           <div id="today-progress" class="mt-3" hidden>
             <div class="flex items-start justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
               <div class="min-w-0"><p id="today-progress-text" class="tabular"></p><p id="today-progress-break" class="tabular text-[11px] text-slate-400 dark:text-slate-500" hidden></p></div>
-              <span id="today-countdown" class="tabular shrink-0 font-medium text-slate-700 dark:text-slate-200"></span>
+              <span id="today-countdown" class="tabular shrink-0 font-semibold text-slate-700 dark:text-slate-200"></span>
             </div>
-            <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="today-progress-bar"><div id="today-progress-fill" class="h-full rounded-full bg-emerald-500 transition-all" style="width:0"></div></div>
+            <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="today-progress-bar"><div id="today-progress-fill" class="bar-fill h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400" style="width:0"></div></div>
           </div>
           <p id="today-plan-note" class="mt-2 text-sm text-amber-800 dark:text-amber-300" hidden></p>
         </div>
 
-        <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-          <p id="entry-other-date" class="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" hidden>
+        <div class="card p-4 sm:p-5">
+          <p id="entry-other-date" class="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" hidden>
             <span id="entry-other-date-text"></span>
-            <button id="btn-entry-today" type="button" class="font-semibold underline" data-i18n="entry.backToToday"></button>
+            <button id="btn-entry-today" type="button" class="font-semibold underline underline-offset-2" data-i18n="entry.backToToday"></button>
           </p>
           <div id="entry-work">
             <label class="block">
-              <span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="field.time"></span>
-              <div class="mt-1 flex gap-2">
-                <input id="entry-time" type="time" data-time24 class="tabular w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-2xl font-semibold dark:border-slate-700 dark:bg-slate-800">
-                <button id="btn-now" type="button" class="shrink-0 rounded-xl border border-slate-300 px-4 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" data-i18n="common.now"></button>
+              <span class="eyebrow" data-i18n="field.time"></span>
+              <div class="mt-1.5 flex gap-2">
+                <input id="entry-time" type="time" data-time24 class="tabular w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-3xl font-bold tracking-tight dark:border-slate-700 dark:bg-slate-800">
+                <button id="btn-now" type="button" class="btn-soft shrink-0 px-5" data-i18n="common.now"></button>
               </div>
             </label>
-            <div class="mt-4 grid grid-cols-2 gap-3">
-              <button id="btn-arrival" type="button" class="flex flex-col items-center rounded-2xl bg-emerald-600 px-4 py-4 font-semibold text-white shadow-sm hover:bg-emerald-700 active:scale-[.98]">
-                <span class="text-2xl" aria-hidden="true">→</span><span data-i18n="entry.arrival"></span>
+            <div class="mt-3 grid grid-cols-2 gap-3">
+              <button id="btn-arrival" type="button" class="btn relative min-h-[5.5rem] flex-col rounded-3xl bg-emerald-600 text-base text-white shadow-[0_10px_24px_-10px_rgb(5_150_105/.8)] hover:bg-emerald-500" style="--pulse: rgb(16 185 129 / .55)">
+                <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M20 12H4"/></svg><span data-i18n="entry.arrival"></span>
               </button>
-              <button id="btn-departure" type="button" class="flex flex-col items-center rounded-2xl bg-rose-600 px-4 py-4 font-semibold text-white shadow-sm hover:bg-rose-700 active:scale-[.98]">
-                <span class="text-2xl" aria-hidden="true">←</span><span data-i18n="entry.departure"></span>
+              <button id="btn-departure" type="button" class="btn relative min-h-[5.5rem] flex-col rounded-3xl bg-rose-600 text-base text-white shadow-[0_10px_24px_-10px_rgb(225_29_72/.8)] hover:bg-rose-500" style="--pulse: rgb(244 63 94 / .55)">
+                <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7M4 12h16"/></svg><span data-i18n="entry.departure"></span>
               </button>
             </div>
           </div>
           <p id="entry-nonwork-hint" class="text-sm text-slate-600 dark:text-slate-300" hidden></p>
           <p id="entry-error" class="mt-3 text-sm text-red-600 dark:text-red-400" hidden></p>
 
-          <div id="entry-status" data-hide-compact data-hide-quick class="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-4 dark:border-slate-800"></div>
+          <div id="entry-status" data-hide-compact data-hide-quick class="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3.5 text-sm sm:grid-cols-4 dark:bg-slate-800/50"></div>
 
-          <details id="entry-more" data-hide-compact data-hide-quick class="mt-3 border-t border-slate-100 pt-2 dark:border-slate-800">
-            <summary class="cursor-pointer select-none py-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400" data-i18n="entry.more"></summary>
-            <div class="mt-2 space-y-3">
+          <details id="entry-more" data-hide-compact data-hide-quick class="mt-2">
+            <summary class="flex min-h-11 cursor-pointer select-none items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400" data-i18n="entry.more"></summary>
+            <div class="mt-1 space-y-3">
+              <button data-open-range type="button" class="btn-soft w-full justify-start">
+                <svg class="h-5 w-5 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4M8 14.5h8"/></svg>
+                <span data-i18n="range.open"></span>
+              </button>
               <div class="flex flex-wrap items-end gap-3">
                 <label class="block min-w-[9rem] flex-1">
                   <span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="entry.otherDate"></span>
@@ -244,125 +358,113 @@
               </div>
               <p id="entry-day-info" class="text-sm text-slate-500 dark:text-slate-400"></p>
               <div id="entry-nonwork" hidden>
-                <button id="btn-save-type" type="button" class="w-full rounded-2xl bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"></button>
+                <button id="btn-save-type" type="button" class="btn-primary relative w-full"></button>
               </div>
-              <button id="btn-entry-edit" type="button" class="text-sm text-indigo-600 hover:underline dark:text-indigo-400" data-i18n="entry.editDetail"></button>
+              <button id="btn-entry-edit" type="button" class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400" data-i18n="entry.editDetail"></button>
             </div>
           </details>
         </div>
         <a id="view-exit" href="./" class="text-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400" data-i18n="view.exit"></a>
       </div>
 
-      <!-- ---------- Měsíc ---------- -->
-      <div id="tab-month" class="space-y-4" hidden>
+      <!-- ---------- Měsíc (skutečnost + plán) ---------- -->
+      <div id="tab-month" class="space-y-4" data-tab-panel hidden>
         <div class="flex items-center gap-2">
-          <button id="btn-month-prev" type="button" class="rounded-xl p-2.5 hover:bg-white dark:hover:bg-slate-900" data-i18n-attr="aria-label:common.prevMonth">
+          <div id="plan-week" class="flex flex-1 flex-wrap items-center gap-2"></div>
+          <button id="btn-plan-settings" type="button" class="btn-soft" aria-haspopup="dialog">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.5 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-2.9 0-3.4a1.7 1.7 0 0 0 1-2.5c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 0 0 2.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span class="max-sm:sr-only" data-i18n="settings.open"></span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button id="btn-plan-prev" type="button" class="btn-icon btn-ghost" data-i18n-attr="aria-label:common.prevMonth">
             <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.8 15.2a1 1 0 0 1-1.4 0l-4.5-4.5a1 1 0 0 1 0-1.4l4.5-4.5a1 1 0 1 1 1.4 1.4L9 10l3.8 3.8a1 1 0 0 1 0 1.4z" clip-rule="evenodd"/></svg>
           </button>
-          <h2 id="month-title" class="flex-1 text-center text-lg font-bold"></h2>
-          <button id="btn-month-next" type="button" class="rounded-xl p-2.5 hover:bg-white dark:hover:bg-slate-900" data-i18n-attr="aria-label:common.nextMonth">
+          <button id="btn-plan-today" type="button" class="min-w-0 flex-1 rounded-2xl py-1 text-center transition active:scale-[.98]" data-i18n-attr="title:common.currentMonth">
+            <span id="plan-month-title" class="block truncate text-xl font-bold tracking-tight"></span>
+            <span id="plan-month-back" class="block text-xs font-semibold text-indigo-600 dark:text-indigo-400" data-i18n="common.currentMonth" hidden></span>
+          </button>
+          <button id="btn-plan-next" type="button" class="btn-icon btn-ghost" data-i18n-attr="aria-label:common.nextMonth">
             <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.2 4.8a1 1 0 0 1 1.4 0l4.5 4.5a1 1 0 0 1 0 1.4l-4.5 4.5a1 1 0 0 1-1.4-1.4L11 10 7.2 6.2a1 1 0 0 1 0-1.4z" clip-rule="evenodd"/></svg>
           </button>
         </div>
-        <div class="flex justify-center gap-2">
-          <button id="btn-month-today" type="button" class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-600 hover:bg-white dark:text-indigo-400 dark:hover:bg-slate-900" data-i18n="common.currentMonth"></button>
-          <button id="btn-export" type="button" class="rounded-lg bg-white px-3 py-1.5 text-sm font-medium shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:ring-slate-800 dark:hover:bg-slate-800">⬇ <span data-i18n="month.export"></span></button>
-        </div>
 
-        <div id="month-summary" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
-        <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-          <div class="flex justify-between text-sm text-slate-500 dark:text-slate-400"><span data-i18n="month.fundProgress"></span><span id="month-progress-text" class="tabular"></span></div>
-          <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div id="month-progress" class="h-full rounded-full bg-indigo-600 transition-all" style="width:0"></div></div>
-        </div>
-
-        <ul id="month-days" class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 dark:divide-slate-800 dark:bg-slate-900 dark:ring-slate-800"></ul>
-      </div>
-
-      <!-- ---------- Plán ---------- -->
-      <div id="tab-plan" class="space-y-4" hidden>
-        <div class="flex items-center gap-2">
-          <div id="plan-week" class="flex flex-1 flex-wrap items-center gap-2"></div>
-          <button id="btn-plan-settings" type="button" class="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-medium shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:ring-slate-800 dark:hover:bg-slate-800" aria-haspopup="dialog">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.5 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-2.9 0-3.4a1.7 1.7 0 0 0 1-2.5c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 0 0 2.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
-            <span data-i18n="settings.open"></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-open-range type="button" class="btn-soft flex-1 sm:flex-none">
+            <svg class="h-5 w-5 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4M8 14.5h8"/></svg>
+            <span data-i18n="range.open"></span>
           </button>
+          <button id="btn-bulk-fill" type="button" class="btn relative flex-1 bg-teal-600 text-white hover:bg-teal-500 sm:flex-none" hidden></button>
+          <div class="relative ml-auto">
+            <button id="btn-month-more" type="button" class="btn-icon btn-soft" aria-haspopup="true" aria-expanded="false" aria-controls="month-menu" data-i18n-attr="aria-label:month.more;title:month.more">
+              <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
+            </button>
+            <div id="month-menu" class="menu" hidden>
+              <button id="btn-export" type="button" class="menu-item"><span aria-hidden="true">⬇</span><span data-i18n="month.export"></span></button>
+              <button id="btn-bulk-clear" type="button" class="menu-item" data-i18n="plan.bulkClear"></button>
+              <button id="btn-bulk-relax" type="button" class="menu-item" data-i18n="plan.bulkRelax"></button>
+              <button id="btn-legend" type="button" class="menu-item" data-i18n="month.legend"></button>
+            </div>
+          </div>
         </div>
 
-        <div>
-          <div class="flex items-center gap-2">
-            <button id="btn-plan-prev" type="button" class="rounded-xl p-2.5 hover:bg-white dark:hover:bg-slate-900" data-i18n-attr="aria-label:common.prevMonth">
-              <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.8 15.2a1 1 0 0 1-1.4 0l-4.5-4.5a1 1 0 0 1 0-1.4l4.5-4.5a1 1 0 1 1 1.4 1.4L9 10l3.8 3.8a1 1 0 0 1 0 1.4z" clip-rule="evenodd"/></svg>
-            </button>
-            <h2 class="flex-1 text-center text-lg font-bold"><span data-i18n="plan.titlePrefix"></span> <span id="plan-month-title"></span></h2>
-            <button id="btn-plan-next" type="button" class="rounded-xl p-2.5 hover:bg-white dark:hover:bg-slate-900" data-i18n-attr="aria-label:common.nextMonth">
-              <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.2 4.8a1 1 0 0 1 1.4 0l4.5 4.5a1 1 0 0 1 0 1.4l-4.5 4.5a1 1 0 0 1-1.4-1.4L11 10 7.2 6.2a1 1 0 0 1 0-1.4z" clip-rule="evenodd"/></svg>
-            </button>
-          </div>
-          <div class="mt-1 flex flex-wrap justify-center gap-2">
-            <button id="btn-plan-today" type="button" class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-600 hover:bg-white dark:text-indigo-400 dark:hover:bg-slate-900" data-i18n="common.currentMonth"></button>
-            <button id="btn-bulk-fill" type="button" class="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700" hidden></button>
-            <button id="btn-bulk-clear" type="button" class="rounded-lg bg-white px-3 py-1.5 text-sm font-medium shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:ring-slate-800 dark:hover:bg-slate-800" data-i18n="plan.bulkClear"></button>
-            <button id="btn-bulk-relax" type="button" class="rounded-lg bg-white px-3 py-1.5 text-sm font-medium shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:ring-slate-800 dark:hover:bg-slate-800" data-i18n="plan.bulkRelax"></button>
-          </div>
-        </div>
         <div id="bulk-undo" class="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white dark:bg-white dark:text-slate-900" hidden>
           <span id="bulk-undo-text" class="flex-1"></span>
-          <button id="btn-bulk-undo" type="button" class="rounded-lg bg-white/15 px-3 py-1.5 font-semibold hover:bg-white/25 dark:bg-slate-900/10 dark:hover:bg-slate-900/20" data-i18n="common.undo"></button>
-          <button id="btn-bulk-undo-close" type="button" class="rounded-lg px-2 py-1.5 opacity-70 hover:opacity-100" data-i18n-attr="aria-label:common.hide">✕</button>
+          <button id="btn-bulk-undo" type="button" class="rounded-xl bg-white/15 px-3 py-1.5 font-semibold hover:bg-white/25 dark:bg-slate-900/10 dark:hover:bg-slate-900/20" data-i18n="common.undo"></button>
+          <button id="btn-bulk-undo-close" type="button" class="rounded-xl px-2 py-1.5 opacity-70 hover:opacity-100" data-i18n-attr="aria-label:common.hide">✕</button>
         </div>
-        <div>
-          <div id="plan-summary" class="grid grid-cols-3 gap-2"></div>
-          <button id="btn-plan-summary-more" type="button" class="mt-1 text-xs font-medium text-indigo-600 md:hidden dark:text-indigo-400" aria-expanded="false" aria-controls="plan-summary-extra"></button>
-          <div id="plan-summary-extra" class="mt-2 hidden grid-cols-3 gap-2 md:grid"></div>
-        </div>
-        <div id="plan-relax-hint" class="rounded-2xl bg-white p-4 text-sm shadow-sm ring-2 ring-amber-400 dark:bg-slate-900 dark:ring-amber-600" role="status" hidden>
-          <p id="plan-relax-title" class="font-semibold"></p>
-          <p id="plan-relax-text" class="mt-1 text-slate-600 dark:text-slate-300"></p>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button id="btn-relax-apply" type="button" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700" data-i18n="relax.apply"></button>
-            <button id="btn-relax-keep" type="button" class="rounded-xl px-4 py-2 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-100 dark:ring-slate-700 dark:hover:bg-slate-800" data-i18n="relax.keep"></button>
+
+        <div data-swipe-month class="space-y-4 touch-pan-y">
+          <div>
+            <div id="plan-summary" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
+            <button id="btn-plan-summary-more" type="button" class="mt-1 min-h-9 text-xs font-semibold text-indigo-600 dark:text-indigo-400" aria-expanded="false" aria-controls="plan-summary-extra"></button>
+            <div id="plan-summary-extra" class="mt-1 hidden grid-cols-3 gap-3"></div>
           </div>
+
+          <div class="card p-4">
+            <div class="flex justify-between text-sm"><span class="font-medium text-slate-600 dark:text-slate-300" data-i18n="month.fundProgress"></span><span id="month-progress-text" class="tabular text-slate-500 dark:text-slate-400"></span></div>
+            <div class="mt-2 flex h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div id="month-progress" class="bar-fill h-full bg-indigo-600" style="width:0"></div>
+              <div id="month-progress-plan" class="bar-fill bar-plan h-full" style="width:0"></div>
+            </div>
+            <div class="mt-2 flex gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-indigo-600"></span><span data-i18n="month.legendActual"></span></span>
+              <span class="inline-flex items-center gap-1.5"><span class="bar-plan h-2 w-3 rounded-full"></span><span data-i18n="month.legendPlan"></span></span>
+            </div>
+          </div>
+
+          <div id="plan-relax-hint" class="card p-4 text-sm ring-2 ring-amber-400 dark:ring-amber-600" role="status" hidden>
+            <p id="plan-relax-title" class="font-semibold"></p>
+            <p id="plan-relax-text" class="mt-1 text-slate-600 dark:text-slate-300"></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button id="btn-relax-apply" type="button" class="btn-primary" data-i18n="relax.apply"></button>
+              <button id="btn-relax-keep" type="button" class="btn-soft" data-i18n="relax.keep"></button>
+            </div>
+          </div>
+          <ul id="plan-warnings" class="space-y-1 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900" hidden></ul>
+
+          <div class="card overflow-hidden">
+            <div class="grid grid-cols-[3.25rem_1fr_3.5rem_4.25rem] items-end gap-x-2 border-b border-slate-100 px-3 py-2 sm:grid-cols-[3.5rem_1fr_4.5rem_5.5rem] sm:px-4 dark:border-slate-800">
+              <span></span><span></span>
+              <span class="eyebrow text-right" data-i18n-attr="title:table.planTitle" data-i18n="table.plan"></span>
+              <span class="eyebrow text-right" data-i18n-attr="title:table.actualTitle" data-i18n="table.actualLong"></span>
+            </div>
+            <ul id="plan-days"></ul>
+          </div>
+          <p class="px-1 text-xs text-slate-500 dark:text-slate-400" data-i18n="plan.tableHint"></p>
         </div>
-        <ul id="plan-warnings" class="space-y-1 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900" hidden></ul>
-        <div class="flex flex-wrap gap-1.5 text-[11px] font-medium">
-          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-300" data-i18n="legend.done"></span>
-          <span class="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200" data-i18n="legend.regular"></span>
-          <span class="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200" data-i18n="legend.fixed"></span>
-          <span class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" data-i18n="legend.override"></span>
-          <span class="rounded-full bg-teal-100 px-2 py-0.5 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200" data-i18n="legend.filled"></span>
-          <span class="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200" data-i18n="legend.absence"></span>
-          <span class="rounded-full bg-rose-100 px-2 py-0.5 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200" data-i18n="legend.missing"></span>
-          <span class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" data-i18n="legend.note"></span>
-          <span class="rounded-full bg-slate-200 px-2 py-0.5 text-slate-700 dark:bg-slate-700 dark:text-slate-200" data-i18n="legend.cleared"></span>
-          <span class="rounded-full bg-orange-100 px-2 py-0.5 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200" data-i18n="tag.relaxed"></span>
-          <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200" data-i18n="tag.anchorOff"></span>
-        </div>
-        <div class="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-          <table id="plan-table" class="w-full text-[12.5px] sm:text-[13px]">
-            <thead class="text-left text-[11px] uppercase text-slate-500 sm:tracking-wide dark:text-slate-400">
-              <tr>
-                <th class="py-2 pl-1.5 pr-1 font-medium" data-i18n="table.date"></th>
-                <th class="px-1 py-2 font-medium" data-i18n="table.type"></th>
-                <th class="px-1 py-2 text-right font-medium" data-i18n-attr="title:field.arrival"><span class="sm:hidden" data-i18n="table.arrival"></span><span class="hidden sm:inline" data-i18n="field.arrival"></span></th>
-                <th class="px-1 py-2 text-right font-medium" data-i18n-attr="title:field.departure"><span class="sm:hidden" data-i18n="table.departure"></span><span class="hidden sm:inline" data-i18n="field.departure"></span></th>
-                <th class="px-1 py-2 text-right font-medium" data-i18n-attr="title:table.planTitle"><span data-i18n="table.plan"></span></th>
-                <th class="py-2 pl-1 pr-2 text-right font-medium" data-i18n-attr="title:table.actualTitle"><span class="sm:hidden" data-i18n="table.actual"></span><span class="hidden sm:inline" data-i18n="table.actualLong"></span></th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="plan.tableHint"></p>
       </div>
 
       <!-- ---------- Banka ---------- -->
-      <div id="tab-bank" class="space-y-4" hidden>
-        <div class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white shadow-lg shadow-indigo-600/20">
+      <div id="tab-bank" class="space-y-4" data-tab-panel hidden>
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 p-5 text-white shadow-[0_18px_40px_-18px_rgb(79_70_229/.8)]">
+          <div class="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
           <p id="bank-title-2" class="text-sm font-medium text-indigo-100"></p>
-          <p id="bank-balance-2" class="tabular mt-1 text-4xl font-bold tracking-tight">–</p>
+          <p id="bank-balance-2" class="tabular mt-1 text-[2.75rem] font-bold leading-none tracking-tight">–</p>
         </div>
         <div id="bank-tools" class="space-y-4">
-        <form id="form-withdraw" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800" novalidate>
+        <form id="form-withdraw" class="card p-5" novalidate>
           <h2 class="font-semibold" data-i18n="bank.withdrawTitle"></h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400" data-i18n="bank.withdrawHint"></p>
           <div class="mt-4 grid grid-cols-2 gap-3">
@@ -380,9 +482,9 @@
             </label>
           </div>
           <p id="withdraw-error" class="mt-3 text-sm text-red-600 dark:text-red-400" hidden></p>
-          <button id="btn-withdraw" type="submit" class="mt-4 w-full rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50" data-i18n="bank.withdraw"></button>
+          <button id="btn-withdraw" type="submit" class="btn-primary relative mt-4 w-full" data-i18n="bank.withdraw"></button>
         </form>
-        <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+        <div class="card overflow-hidden">
           <h2 class="px-5 pt-4 font-semibold" data-i18n="bank.history"></h2>
           <ul id="bank-history" class="mt-2 divide-y divide-slate-100 dark:divide-slate-800"></ul>
         </div>
@@ -390,19 +492,17 @@
       </div>
     </main>
 
-    <!-- Spodní navigace (mobil) -->
-    <nav data-hide-compact data-hide-quick class="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/90 backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-900/90" data-i18n-attr="aria-label:nav.label">
-      <div id="nav-bottom-grid" class="mx-auto grid max-w-md grid-cols-4">
-        <button data-tab="overview" class="tab-btn flex flex-col items-center gap-0.5 py-2 text-xs font-medium">
+    <!-- Spodní navigace (mobil): velké cíle na dosah palce -->
+    <nav data-hide-compact data-hide-quick class="pb-safe fixed inset-x-0 bottom-0 z-20 px-3 md:hidden" data-i18n-attr="aria-label:nav.label">
+      <div id="nav-bottom-grid" class="relative mx-auto mb-2 grid max-w-sm grid-cols-3 rounded-[1.75rem] bg-white/85 p-1.5 shadow-[0_12px_32px_-12px_rgb(15_23_42/.35)] ring-1 ring-slate-900/[.06] backdrop-blur-xl dark:bg-slate-900/85 dark:ring-white/10">
+        <span id="nav-indicator" class="absolute bottom-1.5 left-0 top-1.5 rounded-[1.35rem] bg-indigo-600/10 dark:bg-indigo-400/15" aria-hidden="true"></span>
+        <button data-tab="overview" class="tab-btn relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
           <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg><span data-i18n="nav.overview"></span>
         </button>
-        <button data-tab="month" class="tab-btn flex flex-col items-center gap-0.5 py-2 text-xs font-medium">
+        <button data-tab="month" class="tab-btn relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
           <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4"/></svg><span data-i18n="nav.month"></span>
         </button>
-        <button data-tab="plan" class="tab-btn flex flex-col items-center gap-0.5 py-2 text-xs font-medium">
-          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v12A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17.5 5H15M9 5a1.5 1.5 0 0 0 1.5 1.5h3A1.5 1.5 0 0 0 15 5M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5m-6 7 2 2 4-4"/></svg><span data-i18n="nav.plan"></span>
-        </button>
-        <button data-tab="bank" class="tab-btn flex flex-col items-center gap-0.5 py-2 text-xs font-medium">
+        <button data-tab="bank" class="tab-btn relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold">
           <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10 12 4l9 6M5 10v8m4.7-8v8m4.6-8v8M19 10v8M3 20h18"/></svg><span data-i18n="nav.bank"></span>
         </button>
       </div>
@@ -410,8 +510,9 @@
   </section>
 
   <!-- ===== Nastavení plánu (modální okno, na mobilu spodní list) ===== -->
-  <dialog id="dlg-plan-settings" class="sheet w-full max-w-3xl rounded-2xl bg-slate-50 p-0 text-slate-900 shadow-xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:settings.title">
-    <div class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 pb-0 pt-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+  <dialog id="dlg-plan-settings" class="sheet w-full max-w-3xl rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:settings.title">
+    <div class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 pb-0 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <span class="sheet-grip" data-sheet-grip aria-hidden="true"></span>
       <div class="flex items-center gap-3">
         <h2 class="flex-1 text-lg font-bold" data-i18n="settings.title"></h2>
         <button id="btn-plan-settings-close" type="button" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n-attr="aria-label:common.close">✕</button>
@@ -499,7 +600,7 @@
   </dialog>
 
   <!-- ===== Úvodní průvodce ===== -->
-  <dialog id="dlg-onboarding" class="sheet w-full max-w-xl rounded-2xl bg-slate-50 p-0 text-slate-900 shadow-xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:help.onboarding">
+  <dialog id="dlg-onboarding" class="sheet w-full max-w-xl rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:help.onboarding">
     <div class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <p id="ob-step-text" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" aria-live="polite"></p>
       <ol id="ob-steps" class="mt-2 flex gap-1" data-i18n-attr="aria-label:onboarding.progress"></ol>
@@ -508,12 +609,12 @@
     <div class="sticky bottom-0 flex items-center gap-2 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <button id="ob-skip" type="button" class="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" data-i18n="onboarding.skip"></button>
       <button id="ob-back" type="button" class="ml-auto rounded-xl px-4 py-2.5 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-100 dark:ring-slate-700 dark:hover:bg-slate-800" data-i18n="onboarding.back"></button>
-      <button id="ob-next" type="button" class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"></button>
+      <button id="ob-next" type="button" class="btn-primary px-5 disabled:opacity-50"></button>
     </div>
   </dialog>
 
   <!-- ===== Dialog úpravy dne ===== -->
-  <dialog id="dlg-day" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-day" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form id="form-day" method="dialog" class="p-5" novalidate>
       <h2 id="dlg-day-title" class="text-lg font-bold"></h2>
       <p id="dlg-day-sub" class="text-sm text-slate-500 dark:text-slate-400"></p>
@@ -550,25 +651,25 @@
       </div>
       <div class="mt-5 flex items-center gap-2">
         <button id="dlg-day-delete" type="button" class="rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40" data-i18n="common.delete"></button>
-        <button value="cancel" formnovalidate class="ml-auto rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.cancel"></button>
-        <button id="dlg-day-save" value="save" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" data-i18n="common.save"></button>
+        <button value="cancel" formnovalidate class="ml-auto btn-ghost" data-i18n="common.cancel"></button>
+        <button id="dlg-day-save" value="save" class="btn-primary disabled:opacity-50" data-i18n="common.save"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Potvrzovací dialog ===== -->
-  <dialog id="dlg-confirm" class="w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-confirm" class="w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form method="dialog" class="p-5">
       <p id="dlg-confirm-text" class="whitespace-pre-line text-base"></p>
       <div class="mt-5 flex justify-end gap-2">
-        <button value="cancel" class="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.cancel"></button>
-        <button id="dlg-confirm-ok" value="ok" class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700"></button>
+        <button value="cancel" class="btn-ghost" data-i18n="common.cancel"></button>
+        <button id="dlg-confirm-ok" value="ok" class="btn bg-red-600 text-white hover:bg-red-500"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Dialog výjimky dne (plán) ===== -->
-  <dialog id="dlg-override" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-override" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form id="form-override" method="dialog" class="p-5" novalidate>
       <h2 id="ov-title" class="text-lg font-bold"></h2>
       <p id="ov-sub" class="text-sm text-slate-500 dark:text-slate-400"></p>
@@ -622,27 +723,27 @@
       <p id="ov-error" class="mt-2 text-sm text-red-600 dark:text-red-400" hidden></p>
       <div class="mt-5 flex items-center gap-2">
         <button id="ov-delete" type="button" class="rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40" data-i18n="ov.delete"></button>
-        <button value="cancel" formnovalidate class="ml-auto rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.close"></button>
-        <button id="ov-save" value="save" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" data-i18n="common.save"></button>
+        <button value="cancel" formnovalidate class="ml-auto btn-ghost" data-i18n="common.close"></button>
+        <button id="ov-save" value="save" class="btn-primary disabled:opacity-50" data-i18n="common.save"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Náhled hromadného doplnění ===== -->
-  <dialog id="dlg-fill" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-fill" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form method="dialog" class="p-5">
       <h2 class="text-lg font-bold" data-i18n="fill.button"></h2>
       <p id="fill-count" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p>
       <ul id="fill-list" class="mt-3 max-h-80 divide-y divide-slate-100 overflow-y-auto text-sm dark:divide-slate-800"></ul>
       <div class="mt-5 flex justify-end gap-2">
-        <button value="cancel" class="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.cancel"></button>
-        <button value="ok" class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700" data-i18n="fill.ok"></button>
+        <button value="cancel" class="btn-ghost" data-i18n="common.cancel"></button>
+        <button value="ok" class="btn bg-teal-600 text-white hover:bg-teal-500" data-i18n="fill.ok"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Hromadné zrušení pevných časů ===== -->
-  <dialog id="dlg-bulk-clear" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-bulk-clear" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form id="form-bulk-clear" method="dialog" class="p-5" novalidate>
       <h2 class="text-lg font-bold" data-i18n="bulk.title"></h2>
       <p class="mt-1 text-sm text-slate-500 dark:text-slate-400" data-i18n="bulk.intro"></p>
@@ -658,14 +759,14 @@
       </div>
       <p id="bulk-clear-preview" class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300"></p>
       <div class="mt-5 flex justify-end gap-2">
-        <button value="cancel" formnovalidate class="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.close"></button>
-        <button id="bulk-clear-ok" value="ok" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" data-i18n="bulk.ok"></button>
+        <button value="cancel" formnovalidate class="btn-ghost" data-i18n="common.close"></button>
+        <button id="bulk-clear-ok" value="ok" class="btn-primary disabled:opacity-50" data-i18n="bulk.ok"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Hromadné uvolnění kotvy ===== -->
-  <dialog id="dlg-bulk-relax" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-bulk-relax" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form id="form-bulk-relax" method="dialog" class="p-5" novalidate>
       <h2 class="text-lg font-bold" data-i18n="bulkRelax.title"></h2>
       <p class="mt-1 text-sm text-slate-500 dark:text-slate-400" data-i18n="bulkRelax.intro"></p>
@@ -681,14 +782,14 @@
       <p id="bulk-relax-hint" class="mt-2 text-xs text-slate-500 dark:text-slate-400"></p>
       <p id="bulk-relax-preview" class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300"></p>
       <div class="mt-5 flex justify-end gap-2">
-        <button value="cancel" formnovalidate class="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.close"></button>
-        <button id="bulk-relax-ok" value="ok" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" data-i18n="bulkRelax.ok"></button>
+        <button value="cancel" formnovalidate class="btn-ghost" data-i18n="common.close"></button>
+        <button id="bulk-relax-ok" value="ok" class="btn-primary disabled:opacity-50" data-i18n="bulkRelax.ok"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Změna pravidel výpočtu (ochrana historie) ===== -->
-  <dialog id="dlg-rules" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-rules" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form id="form-rules" method="dialog" class="p-5" novalidate>
       <h2 id="rules-title" class="text-lg font-bold"></h2>
       <p id="rules-change-text" class="mt-1 text-sm text-slate-600 dark:text-slate-300"></p>
@@ -705,22 +806,69 @@
       </fieldset>
       <div id="rules-impact" class="mt-3 rounded-xl px-3 py-2 text-sm"></div>
       <div class="mt-5 flex justify-end gap-2">
-        <button value="cancel" formnovalidate class="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="common.cancel"></button>
-        <button value="ok" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" data-i18n="rules.save"></button>
+        <button value="cancel" formnovalidate class="btn-ghost" data-i18n="common.cancel"></button>
+        <button value="ok" class="btn-primary" data-i18n="rules.save"></button>
       </div>
     </form>
   </dialog>
 
   <!-- ===== Dotaz na české státní svátky (po změně jazyka) ===== -->
-  <dialog id="dlg-holidays" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100">
+  <dialog id="dlg-holidays" class="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
     <form method="dialog" class="p-5">
       <h2 class="text-lg font-bold" data-i18n="holidays.askTitle"></h2>
       <p class="mt-1 text-sm text-slate-600 dark:text-slate-300" data-i18n="holidays.askText"></p>
       <div id="holidays-impact" class="mt-3 rounded-xl px-3 py-2 text-sm"></div>
       <div class="mt-5 flex justify-end gap-2">
-        <button id="holidays-keep" value="keep" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" data-i18n="holidays.keep"></button>
+        <button id="holidays-keep" value="keep" class="btn-primary" data-i18n="holidays.keep"></button>
         <button id="holidays-off" value="off" class="rounded-xl px-4 py-2.5 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-100 dark:ring-slate-700 dark:hover:bg-slate-800" data-i18n="holidays.turnOff"></button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Nepřítomnost v rozsahu (dovolená / nemoc od–do) ===== -->
+  <dialog id="dlg-range" class="sheet w-full max-w-md rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
+    <form id="form-range" method="dialog" class="p-5 pt-3" novalidate>
+      <span class="sheet-grip" data-sheet-grip aria-hidden="true"></span>
+      <h2 class="text-lg font-bold" data-i18n="range.title"></h2>
+      <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400" data-i18n="range.intro"></p>
+      <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800" role="radiogroup" data-i18n-attr="aria-label:field.dayType">
+        <label class="relative"><input type="radio" name="type" value="vacation" class="peer sr-only" checked>
+          <span class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-slate-600 transition peer-checked:bg-white peer-checked:text-sky-700 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 dark:text-slate-300 dark:peer-checked:bg-slate-700 dark:peer-checked:text-sky-300"><span aria-hidden="true">🌴</span><span data-i18n="type.vacation"></span></span></label>
+        <label class="relative"><input type="radio" name="type" value="sick" class="peer sr-only">
+          <span class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-slate-600 transition peer-checked:bg-white peer-checked:text-amber-700 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 dark:text-slate-300 dark:peer-checked:bg-slate-700 dark:peer-checked:text-amber-300"><span aria-hidden="true">🤒</span><span data-i18n="type.sick"></span></span></label>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-3">
+        <label class="block"><span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="bulk.from"></span><input name="from" type="date" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></label>
+        <label class="block"><span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="bulk.to"></span><input name="to" type="date" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></label>
+      </div>
+      <div id="range-preview" class="mt-3 rounded-2xl bg-slate-50 px-3.5 py-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300"></div>
+      <p id="range-error" class="mt-2 text-sm text-red-600 dark:text-red-400" hidden></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button value="cancel" formnovalidate class="btn-ghost" data-i18n="common.cancel"></button>
+        <button id="range-ok" value="ok" class="btn-primary" data-i18n="range.save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Legenda štítků měsíce ===== -->
+  <dialog id="dlg-legend" class="w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-white p-0 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100">
+    <form method="dialog" class="p-5">
+      <h2 class="text-lg font-bold" data-i18n="month.legend"></h2>
+      <div class="mt-3 flex flex-wrap gap-1.5">
+        <span class="chip bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" data-i18n="legend.done"></span>
+        <span class="chip bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200" data-i18n="legend.regular"></span>
+        <span class="chip bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200" data-i18n="legend.fixed"></span>
+        <span class="chip bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" data-i18n="legend.override"></span>
+        <span class="chip bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200" data-i18n="legend.filled"></span>
+        <span class="chip bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200" data-i18n="legend.absence"></span>
+        <span class="chip bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200" data-i18n="legend.missing"></span>
+        <span class="chip bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" data-i18n="legend.note"></span>
+        <span class="chip bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" data-i18n="legend.cleared"></span>
+        <span class="chip bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200" data-i18n="tag.relaxed"></span>
+        <span class="chip bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200" data-i18n="tag.anchorOff"></span>
+      </div>
+      <p class="mt-3 text-sm text-slate-600 dark:text-slate-300" data-i18n="month.legendDelta"></p>
+      <div class="mt-5 flex justify-end"><button value="close" class="btn-soft" data-i18n="common.close"></button></div>
     </form>
   </dialog>
 

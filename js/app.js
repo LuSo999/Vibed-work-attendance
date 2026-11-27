@@ -2,7 +2,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { applyTheme, cycleTheme, getTheme } from './theme.js';
 import {
-  DAY_TYPES, dayResult, dayFund, holidayName, isWorkday, isAbsenceType, daysInMonth, toDateString,
+  DAY_TYPES, dayResult, dayFund, holidayName, isWorkday, isAbsenceType,
   monthSummary, bankBalance, validateDay, validateWithdrawal, formatMinutes, parseTime, configureHolidays,
 } from './calc.js';
 import { buildMonthCsv, downloadCsv } from './csv.js';
@@ -12,12 +12,14 @@ import {
   balanceMonth,
 } from './plan.js';
 import {
-  initPlanView, renderPlanView, weekBadgeHtml, flipParity, renderImpact, scrollPlanToToday,
+  initPlanView, renderPlanView, weekBadgeHtml, flipParity, renderImpact, scrollPlanToToday, getPlanMonth,
 } from './plan-view.js';
+import {
+  initDialogs, initSheetDrag, pulse, reveal, moveIndicator, haptic,
+} from './motion.js';
 import { initOnboarding, openOnboarding } from './onboarding.js';
 import {
   t, tr, setLanguage, getLanguage, storedLanguage, onLanguageChange, applyTranslations, LANGUAGES,
-  formatMonthYear, weekdayShort,
 } from './i18n.js';
 import {
   $, $$, escapeHtml, todayStr, nowTime, formatDateLong, formatDateShort, toast,
@@ -27,7 +29,6 @@ import {
 // ---------------------------------------------------------------------------
 // Stav
 // ---------------------------------------------------------------------------
-const now = new Date();
 const DEFAULT_APP = Object.freeze({ czHolidays: true, onboardingDone: false });
 const state = {
   user: null,
@@ -37,7 +38,6 @@ const state = {
   app: { ...DEFAULT_APP }, // users/{uid}/settings/app
   appLoaded: false, // dorazil stav settings/app ze serveru
   overrides: new Map(), // 'YYYY-MM-DD' → výjimka dne pro plán
-  month: { y: now.getFullYear(), m: now.getMonth() + 1 },
   timeTouched: false,
   sync: { pending: false, fromCache: false }, // metadata Firestore
   recordsLoaded: false, // dorazil první snapshot docházky
@@ -115,12 +115,11 @@ function showSetup(detail = null) {
 // ---------------------------------------------------------------------------
 // Téma
 // ---------------------------------------------------------------------------
-const THEME_ICONS = { system: '🖥️', light: '☀️', dark: '🌙' };
-
+/** Ikony režimu se prolnou s rozostřením (aktivní má třídu .on). */
 function renderThemeButton() {
   const theme = getTheme();
   const btn = $('#btn-theme');
-  btn.textContent = THEME_ICONS[theme];
+  for (const icon of $$('[data-theme-icon]', btn)) icon.classList.toggle('on', icon.dataset.themeIcon === theme);
   btn.title = t('theme.title', { name: t(`theme.${theme}`) });
   btn.setAttribute('aria-label', btn.title);
 }
@@ -246,26 +245,38 @@ function askHolidays() {
 // ---------------------------------------------------------------------------
 // Navigace
 // ---------------------------------------------------------------------------
+// Měsíc a Plán jsou jedna záložka; staré adresy #plan vedou na Měsíc.
 const TABS = {
-  overview: 'prehled', month: 'mesic', plan: 'plan', bank: 'banka',
+  overview: 'prehled', month: 'mesic', bank: 'banka',
 };
+const TAB_ALIASES = { plan: 'month' };
+let currentTab = null;
 
-function showTab(tab) {
+function showTab(tab, { animate = false } = {}) {
   if (!TABS[tab] || VIEW) tab = 'overview';
   // bez přenosu přesčasů je záložka Banka skrytá (čerpání je na Přehledu)
   if (tab === 'bank' && !state.settings.carryOverOvertime) tab = 'overview';
+  const changed = tab !== currentTab;
+  currentTab = tab;
   for (const k of Object.keys(TABS)) $(`#tab-${k}`).hidden = k !== tab;
   for (const btn of $$('.tab-btn')) {
     const active = btn.dataset.tab === tab;
+    const desktop = !btn.closest('#nav-bottom-grid');
     btn.classList.toggle('text-indigo-600', active);
-    btn.classList.toggle('dark:text-indigo-400', active);
-    btn.classList.toggle('bg-indigo-50', active && !btn.closest('.fixed'));
-    btn.classList.toggle('dark:bg-indigo-950/50', active && !btn.closest('.fixed'));
+    btn.classList.toggle('dark:text-indigo-300', active);
+    btn.classList.toggle('bg-white', active && desktop);
+    btn.classList.toggle('shadow-sm', active && desktop);
+    btn.classList.toggle('dark:bg-slate-800', active && desktop);
     btn.classList.toggle('text-slate-500', !active);
     btn.classList.toggle('dark:text-slate-400', !active);
     btn.setAttribute('aria-current', active ? 'page' : 'false');
   }
-  if (tab === 'plan') scrollPlanToToday();
+  moveIndicator($('#nav-indicator'), $(`#nav-bottom-grid [data-tab="${tab}"]`), { instant: !animate });
+  if (animate && changed) {
+    reveal($(`#tab-${tab}`));
+    window.scrollTo({ top: 0 });
+  }
+  if (tab === 'month' && changed) scrollPlanToToday();
 }
 
 /**
@@ -289,7 +300,7 @@ function runPendingAction() {
 
 function tabFromHash() {
   const key = location.hash.slice(1);
-  return Object.keys(TABS).find((k) => TABS[k] === key) ?? 'overview';
+  return TAB_ALIASES[key] ?? Object.keys(TABS).find((k) => TABS[k] === key) ?? 'overview';
 }
 
 // ---------------------------------------------------------------------------
@@ -341,8 +352,9 @@ function placeBankTools(carry) {
   if (tools.parentElement !== target) target.append(tools);
   $('#bank-more').hidden = carry;
   for (const btn of $$('.tab-btn[data-tab="bank"]')) btn.hidden = !carry;
-  $('#nav-bottom-grid').classList.toggle('grid-cols-4', carry);
-  $('#nav-bottom-grid').classList.toggle('grid-cols-3', !carry);
+  $('#nav-bottom-grid').classList.toggle('grid-cols-3', carry);
+  $('#nav-bottom-grid').classList.toggle('grid-cols-2', !carry);
+  if (currentTab) moveIndicator($('#nav-indicator'), $(`#nav-bottom-grid [data-tab="${currentTab}"]`), { instant: true });
   if (!carry && !$('#tab-bank').hidden) {
     history.replaceState(null, '', `#${TABS.overview}`);
     showTab('overview');
@@ -438,6 +450,7 @@ async function onClock(kind, { date = $('#entry-date').value, time = $('#entry-t
   const err = saveRecord(base);
   setError(errEl, err);
   if (err) return;
+  pulse($(kind === 'arrival' ? '#btn-arrival' : '#btn-departure'));
   savedWithUndo(t(kind === 'arrival' ? 'entry.arrivalSaved' : 'entry.departureSaved', { time }), date, existing);
   state.timeTouched = false;
   refreshTime();
@@ -468,90 +481,16 @@ async function onSaveType() {
     && !(await confirmDialog(t('entry.overwriteTimes'), t('common.overwrite')))) return;
   const err = saveRecord({ date, type, note: existing?.note ?? '' });
   setError($('#entry-error'), err);
-  if (!err) savedWithUndo(t('entry.savedType', { type: typeLabel(type) }), date, existing);
+  if (err) return;
+  pulse($('#btn-save-type'));
+  savedWithUndo(t('entry.savedType', { type: typeLabel(type) }), date, existing);
 }
 
 // ---------------------------------------------------------------------------
-// Měsíc
+// Export měsíce (zobrazeného na záložce Měsíc)
 // ---------------------------------------------------------------------------
-function summaryCard(label, value, sub = '', cls = '') {
-  return `
-    <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-      <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtml(label)}</p>
-      <p class="tabular mt-1 text-xl font-bold ${cls}">${value}</p>
-      ${sub ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(sub)}</p>` : ''}
-    </div>`;
-}
-
-function renderMonth() {
-  const { y, m } = state.month;
-  $('#month-title').textContent = formatMonthYear(y, m);
-  const s = monthSummary(records(), y, m, state.withdrawals, rules());
-  $('#month-summary').innerHTML = [
-    summaryCard(t('month.fund'), `${formatMinutes(s.fund)} h`, t('month.workdays', { count: s.workdays })),
-    summaryCard(t('month.worked'), `${formatMinutes(s.credited)} h`, t('month.workedSub', { hours: formatMinutes(s.worked) })),
-    summaryCard(t('month.overtime'), `${signed(s.overtime)} h`, t('month.perMonth'), toneClass(s.overtime)),
-    summaryCard(t('month.used'), `${formatMinutes(s.used)} h`, t('type.comp')),
-  ].join('');
-  const pct = s.fund ? Math.min(100, Math.round((s.credited / s.fund) * 100)) : 0;
-  $('#month-progress').style.width = `${pct}%`;
-  $('#month-progress-text').textContent = `${formatMinutes(s.credited)} / ${formatMinutes(s.fund)} h (${pct} %)`;
-
-  const today = todayStr();
-  const items = [];
-  for (let d = 1; d <= daysInMonth(y, m); d++) {
-    const date = toDateString(y, m, d);
-    const r = state.records.get(date);
-    const off = !isWorkday(date);
-    const holiday = holidayName(date);
-    const res = r ? safeResult(r) : null;
-    let middle = '';
-    let right = '';
-    if (r) {
-      const times = `<span class="tabular">${escapeHtml(r.arrival ?? '—')} – ${escapeHtml(r.departure ?? '…')}</span>`;
-      if (r.type === DAY_TYPES.WORK) middle = times;
-      else if (res?.partial) middle = `${r.arrival ? `${times} ` : ''}${badge(r.type)} <span class="tabular text-xs">${formatMinutes(res.absence)} h</span>`;
-      else middle = badge(r.type);
-      if (r.filled) middle += ` ${filledChip()}`;
-      if (res === null) {
-        right = `<span class="text-xs text-red-600">${escapeHtml(t('month.invalid'))}</span>`;
-      } else if (res.complete) {
-        right = `<span class="tabular font-semibold">${formatMinutes(res.credited)}</span>
-          <span class="tabular block text-xs ${toneClass(res.bankDelta)}">${res.bankDelta ? signed(res.bankDelta) : '±0:00'}</span>`;
-      } else {
-        right = `<span class="text-xs text-amber-600 dark:text-amber-400">${escapeHtml(t('month.inProgress'))}</span>`;
-      }
-    }
-    const note = [holiday ? t(holiday) : '', r?.note].filter(Boolean).map(escapeHtml).join(' · ');
-    items.push(`
-      <li>
-        <button type="button" data-date="${date}" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 ${off ? 'bg-slate-50/70 dark:bg-slate-950/40' : ''}">
-          <span class="w-12 shrink-0 text-center ${date === today ? 'rounded-lg bg-indigo-600 py-1 text-white' : ''}">
-            <span class="block text-xs ${date === today ? '' : off ? 'text-rose-500' : 'text-slate-500 dark:text-slate-400'}">${escapeHtml(weekdayShort(date))}</span>
-            <span class="tabular block font-bold">${d}.</span>
-          </span>
-          <span class="min-w-0 flex-1 text-sm">
-            ${middle || `<span class="text-slate-400 dark:text-slate-600">${off ? '' : '—'}</span>`}
-            ${note ? `<span class="block truncate text-xs text-slate-500 dark:text-slate-400">${note}</span>` : ''}
-          </span>
-          <span class="shrink-0 text-right text-sm">${right}</span>
-        </button>
-      </li>`);
-  }
-  $('#month-days').innerHTML = items.join('');
-}
-
-function shiftMonth(delta) {
-  let { y, m } = state.month;
-  m += delta;
-  if (m < 1) { m = 12; y--; }
-  if (m > 12) { m = 1; y++; }
-  state.month = { y, m };
-  renderMonth();
-}
-
 function exportMonth() {
-  const { y, m } = state.month;
+  const { y, m } = getPlanMonth();
   const csv = buildMonthCsv(records(), state.withdrawals, y, m, rules(), { lang: getLanguage() });
   downloadCsv(csv, `${t('csv.filename')}-${y}-${String(m).padStart(2, '0')}.csv`);
 }
@@ -773,18 +712,18 @@ function renderProgress(d) {
 // Stav synchronizace (horní lišta)
 // ---------------------------------------------------------------------------
 const SYNC_STYLE = {
-  saved: { icon: '✓', cls: 'text-emerald-700 dark:text-emerald-400' },
-  pending: { icon: '↻', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' },
-  offline: { icon: '⚠', cls: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
+  saved: { cls: 'text-emerald-700 dark:text-emerald-400' },
+  pending: { cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' },
+  offline: { cls: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
 };
 
 function renderSync() {
   const status = !navigator.onLine ? 'offline' : state.sync.pending ? 'pending' : 'saved';
   const el = $('#sync-status');
-  el.className = `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${SYNC_STYLE[status].cls}`;
+  el.className = `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors duration-300 ${SYNC_STYLE[status].cls}`;
   el.dataset.status = status;
   el.title = t(`sync.${status}Title`);
-  $('#sync-icon').textContent = SYNC_STYLE[status].icon;
+  for (const icon of $$('[data-sync]')) icon.classList.toggle('on', icon.dataset.sync === status);
   $('#sync-label').textContent = t(`sync.${status}`);
 }
 
@@ -847,7 +786,6 @@ function renderAll() {
   renderBank();
   renderTodayPlan();
   renderEntry();
-  renderMonth();
   renderPlanView();
   renderBankHistory();
   updateWithdrawForm();
@@ -1025,10 +963,11 @@ function bindAppEvents() {
   for (const btn of $$('.tab-btn')) {
     btn.addEventListener('click', () => {
       history.replaceState(null, '', `#${TABS[btn.dataset.tab]}`);
-      showTab(btn.dataset.tab);
+      showTab(btn.dataset.tab, { animate: true });
     });
   }
-  window.addEventListener('hashchange', () => showTab(tabFromHash()));
+  window.addEventListener('hashchange', () => showTab(tabFromHash(), { animate: true }));
+  window.addEventListener('resize', () => moveIndicator($('#nav-indicator'), $(`#nav-bottom-grid [data-tab="${currentTab}"]`), { instant: true }));
 
   // Uživatelské menu
   $('#btn-user').addEventListener('click', (e) => {
@@ -1083,19 +1022,7 @@ function bindAppEvents() {
   // odpočet a postup dne se obnovují průběžně
   setInterval(() => { if (state.user) renderTodayPlan(); }, 30_000);
 
-  // Měsíc
-  $('#btn-month-prev').addEventListener('click', () => shiftMonth(-1));
-  $('#btn-month-next').addEventListener('click', () => shiftMonth(1));
-  $('#btn-month-today').addEventListener('click', () => {
-    const d = new Date();
-    state.month = { y: d.getFullYear(), m: d.getMonth() + 1 };
-    renderMonth();
-  });
   $('#btn-export').addEventListener('click', exportMonth);
-  $('#month-days').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-date]');
-    if (btn) openDayDialog(btn.dataset.date);
-  });
 
   // Dialog dne
   const dayForm = $('#form-day');
@@ -1113,6 +1040,7 @@ function bindAppEvents() {
       setError($('#dlg-day-error'), err);
       return;
     }
+    haptic();
     toast(t('day.saved'));
   });
   $('#dlg-day-delete').addEventListener('click', async () => {
@@ -1133,6 +1061,7 @@ function bindAppEvents() {
     if (err) return setError($('#withdraw-error'), tr(err));
     store.addWithdrawal(state.user.uid, { date: wf.date.value, minutes, note: wf.note.value })
       .catch((er) => toast(t('toast.saveFailed', { error: er.message }), 'error'));
+    pulse($('#btn-withdraw'));
     toast(t('bank.withdrawn', { hours: formatMinutes(minutes) }));
     wf.hours.value = '';
     wf.note.value = '';
@@ -1169,6 +1098,8 @@ async function main() {
   setLanguage(storedLanguage(), { persist: false });
   if (VIEW) document.body.classList.add(`view-${VIEW}`);
   applyTheme();
+  initDialogs();
+  initSheetDrag();
   enhanceTimeInputs();
   renderLanguage();
   bindLanguageEvents();
@@ -1192,6 +1123,8 @@ async function main() {
       settings: state.settings, records: records(), overrides: [...state.overrides.values()], withdrawals: state.withdrawals, app: state.app,
     }),
     saveRecord,
+    saveDays: (ops) => store.saveDays(state.user.uid, ops)
+      .catch((e) => toast(t('toast.saveFailed', { error: e.message }), 'error')),
     openDayDialog,
     changeLanguage,
     saveHolidays,
@@ -1214,8 +1147,8 @@ async function main() {
     saveHolidays,
     changeLanguage,
     goToPlan() {
-      history.replaceState(null, '', `#${TABS.plan}`);
-      showTab('plan');
+      history.replaceState(null, '', `#${TABS.month}`);
+      showTab('month', { animate: true });
     },
   });
   auth.watchUser(onUser);

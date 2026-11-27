@@ -351,7 +351,7 @@ export default {
   // Plán – tabulka a souhrn
   'plan.titlePrefix': 'Plán:',
   'plan.bulkClear': 'Zrušit pevné časy v rozsahu…',
-  'plan.tableHint': 'Časy u budoucích dnů (kurzívou) jsou plánované, u proběhlých skutečné. Klepnutím na dnešní nebo budoucí den nastavíte výjimku (dovolená, lékař, pevný příchod/odchod či hodiny). Proběhlý den otevře úpravu docházky.',
+  'plan.tableHint': 'Časy kurzívou jsou plánované, ostatní skutečné. Klepnutím na dnešní nebo budoucí den nastavíte výjimku (pevný příchod/odchod, hodiny, poznámka), proběhlý den otevře úpravu docházky. Měsíc přepnete i tahem do strany.',
   'summary.fund': 'Fond',
   'summary.worked': 'Odpracováno',
   'summary.workedSub': 'skutečnost',
@@ -635,7 +635,7 @@ export default {
   },
   'onboarding.done.holidaysOn': 'České státní svátky zapnuté',
   'onboarding.done.holidaysOff': 'České státní svátky vypnuté',
-  'onboarding.done.openPlan': 'Uložit a otevřít Plán',
+  'onboarding.done.openPlan': 'Uložit a otevřít Měsíc',
   'onboarding.done.again': 'Průvodce můžete kdykoli spustit znovu otazníkem v horní liště.',
   // Pevnost kotvy
   'settings.anchorStrength': 'Pevnost kotvy',
@@ -695,4 +695,32 @@ export default {
   'bank.titleMonth': 'Přesčasy tento měsíc',
   'bank.toolsSummary': 'Čerpání a výběry z banky',
   'bank.emptyMonth': 'V tomto měsíci nejsou přesčasy k výběru (přesčasy se mezi měsíci nepřenášejí).',
+  // Dovolená / nemoc v rozsahu od–do
+  'range.open': 'Dovolená / nemoc od–do',
+  'range.title': 'Dovolená nebo nemoc',
+  'range.intro': 'Zapíše celé dny nepřítomnosti v rozsahu. Víkendy a svátky se přeskočí.',
+  'range.save': 'Zapsat',
+  'range.preview': {
+    one: 'Zapíše se {count} pracovní den: {type}', few: 'Zapíšou se {count} pracovní dny: {type}', many: 'Zapíše se {count} pracovního dne: {type}', other: 'Zapíše se {count} pracovních dní: {type}',
+  },
+  'range.skippedOff': {
+    one: '{count} den volna (víkend/svátek) se přeskočí.', few: '{count} dny volna (víkend/svátek) se přeskočí.', many: '{count} dne volna (víkend/svátek) se přeskočí.', other: '{count} dní volna (víkend/svátek) se přeskočí.',
+  },
+  'range.replaced': {
+    one: '{count} den už má záznam – přepíše se.', few: '{count} dny už mají záznam – přepíšou se.', many: '{count} dne už má záznam – přepíše se.', other: '{count} dní už má záznam – přepíšou se.',
+  },
+  'range.kept': {
+    one: 'Ponechá se {count} den se zapsanou docházkou: {dates}', few: 'Ponechají se {count} dny se zapsanou docházkou: {dates}', many: 'Ponechá se {count} dne se zapsanou docházkou: {dates}', other: 'Ponechá se {count} dní se zapsanou docházkou: {dates}',
+  },
+  'range.saved': {
+    one: 'Zapsán {count} den: {type}', few: 'Zapsány {count} dny: {type}', many: 'Zapsáno {count} dne: {type}', other: 'Zapsáno {count} dní: {type}',
+  },
+  'range.error.order': 'Konec rozsahu musí být po jeho začátku.',
+  'range.error.tooLong': 'Rozsah může mít nejvýše {max} dní.',
+  // Sloučený měsíc
+  'month.more': 'Další akce',
+  'month.legend': 'Vysvětlivky',
+  'month.legendActual': 'skutečnost',
+  'month.legendPlan': 'zbývá podle plánu',
+  'month.legendDelta': 'Ve sloupci Skutečnost je pod odpracovanými hodinami změna banky přesčasů: zeleně +, když den přidal nad fond, červeně −, když z fondu ubral.',
 };

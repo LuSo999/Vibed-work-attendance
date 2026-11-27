@@ -1,15 +1,16 @@
 // UI záložky „Plán“: rozvrh lichého/sudého týdne, nastavení, plán měsíce,
 // výjimky dnů a hromadné doplnění docházky. Výpočty dělá čistý modul plan.js.
 import {
-  DAY_TYPES, formatMinutes, parseTime, describeBreakRule, hoursToMinutes, toTimeString,
+  DAY_TYPES, formatMinutes, parseTime, describeBreakRule, hoursToMinutes, toTimeString, monthSummary, safeDayResult,
 } from './calc.js';
 import {
   CORE_WARNING_KEYS, buildMonthPlan, fillCandidates, isoWeek,
   weekParity, normalizeSettings, settingsWarnings, workedForStay, stayForWorked,
   rulesFromSettings, switchAnchorMode, validateOverride, isEmptyOverride, bulkClearFixed, scheduledDay,
   applyRuleChange, isRuleChange, ruleChangeImpact, holidayChangeImpact, RULES_SINCE_EVER, NOTE_MAX, canEditOverride,
-  bulkRelaxAnchor, anchorRelaxSuggestion,
+  bulkRelaxAnchor, anchorRelaxSuggestion, absenceRange,
 } from './plan.js';
+import { haptic, reveal, swipeable } from './motion.js';
 import { enhanceTimeInputs } from './time24.js';
 import {
   t, tr, weekdayName, weekdayShort, formatMonthYear, formatDayMonth, onLanguageChange,
@@ -18,11 +19,10 @@ import {
   $, escapeHtml, todayStr, formatDateLong, formatDateShort, toast, confirmDialog, setError,
 } from './ui.js';
 
-let ctx; // { getState, saveRecord, saveSettings, saveOverride, deleteOverride, applyOverrides, openDayDialog, changeLanguage, saveHolidays }
+let ctx; // { getState, saveRecord, saveDays, saveSettings, saveOverride, deleteOverride, applyOverrides, openDayDialog, changeLanguage, saveHolidays }
 const now = new Date();
 let planMonth = { y: now.getFullYear(), m: now.getMonth() + 1 };
 let weeksKey = '';
-const expandedNotes = new Set(); // rozbalené poznámky v tabulce (mobil)
 
 const signed = (min) => formatMinutes(min, { sign: true });
 const h = (min) => `${formatMinutes(min)} h`;
@@ -371,7 +371,7 @@ function styleKey(d) {
   return d.kind;
 }
 
-const chip = (key, text = t(KIND_CHIP[key].label)) => `<span class="inline-block rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-tight ${KIND_CHIP[key].chip}">${escapeHtml(text)}</span>`;
+const chip = (key, text = t(KIND_CHIP[key].label)) => `<span class="chip ${KIND_CHIP[key].chip}">${escapeHtml(text)}</span>`;
 
 /** Který konec dne je pevný z rozvrhu/výjimky (klíč štítku). */
 function fixedLabel(d) {
@@ -387,12 +387,13 @@ function typeText(d) {
   if (!d.workday && d.kind === 'off') return escapeHtml(d.holiday ? t(d.holiday) : t('common.weekend'));
   const parts = [];
   if (d.clearedFixed) parts.push(chip('cleared', t(`tag.cleared.${d.clearedFixed}`)));
-  if (d.note) parts.push(`<button type="button" data-toggle-note="${d.date}" class="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${KIND_CHIP.override.chip}" title="${escapeHtml(d.note)}">${NOTE_ICON} ${escapeHtml(t('tag.note'))}</button>`);
-  if (d.type && d.type !== DAY_TYPES.WORK) {
-    parts.push(escapeHtml(typeLabel(d.type)) + (d.absence && d.absence < d.credited ? ` ${formatMinutes(d.absence)} h` : ''));
+  if (d.type && d.type !== DAY_TYPES.WORK && d.kind !== 'absence') {
+    parts.push(chip('absence', typeLabel(d.type) + (d.absence && d.absence < d.credited ? ` ${formatMinutes(d.absence)} h` : '')));
   }
   const fixed = fixedLabel(d);
-  if (d.kind === 'fixed') parts.push(chip(styleKey(d), styleKey(d) === 'fixed' ? fixed ?? t(d.actualArrival ? 'tag.todayArrival' : 'tag.fixedDay') : undefined));
+  if (d.kind === 'absence') parts.push(chip('absence', typeLabel(d.type)));
+  else if (d.kind === 'done' && d.record?.type === DAY_TYPES.WORK) { /* proběhlý den: stačí časy */ }
+  else if (d.kind === 'fixed') parts.push(chip(styleKey(d), styleKey(d) === 'fixed' ? fixed ?? t(d.actualArrival ? 'tag.todayArrival' : 'tag.fixedDay') : undefined));
   else parts.push(chip(styleKey(d)));
   if (fixed && (d.kind !== 'fixed' || styleKey(d) !== 'fixed')) parts.push(chip('fixed', fixed));
   if (d.relaxed) parts.push(chip('relaxed'));
@@ -400,19 +401,36 @@ function typeText(d) {
   return parts.join(' ');
 }
 
-/** Příchod/odchod: skutečnost normálně, plán tlumeně. */
-function timeCell(actual, planned) {
-  if (actual) return `<span>${escapeHtml(actual)}</span>`;
-  if (planned) return `<span class="italic text-slate-500 dark:text-slate-400" title="${escapeHtml(t('table.planned'))}">${planned}</span>`;
-  return '';
+/** Příchod/odchod: skutečnost normálně, plán tlumeně kurzívou. */
+function timeText(actual, planned) {
+  if (actual) return `<span class="font-semibold">${escapeHtml(actual)}</span>`;
+  if (planned) return `<span class="italic text-slate-500 dark:text-slate-400" title="${escapeHtml(t('table.planned'))}">${escapeHtml(planned)}</span>`;
+  return '<span class="text-slate-300 dark:text-slate-600">··</span>';
 }
 
-/** Kotva vypnutá: místo času povolené okno („do 09:00“ / „od 14:00“), tlumeně. */
-const windowCell = (text) => `<span class="text-[11px] italic text-slate-500 dark:text-slate-400">${escapeHtml(text)}</span>`;
+/** Řádek časů dne: skutečnost, plán, nebo povolené okno při vypnuté kotvě. */
+function timesLine(d) {
+  if (d.kind === 'absence' || (d.kind === 'off' && !d.record)) return '';
+  const r = d.record;
+  const planned = d.plannedWorked !== null;
+  const arr = d.window && !r?.arrival ? `<span class="italic text-slate-500 dark:text-slate-400">${escapeHtml(t('table.arriveBy', { time: d.window.arriveBy }))}</span>`
+    : timeText(r?.arrival, planned ? d.arrival : null);
+  const lv = d.window ? `<span class="italic text-slate-500 dark:text-slate-400">${escapeHtml(t('table.leaveFrom', { time: d.window.leaveFrom }))}</span>`
+    : timeText(r?.departure, planned ? d.plannedLeave : null);
+  if (!r?.arrival && !planned) return '';
+  return `<span class="tabular text-[15px]">${arr} <span class="text-slate-300 dark:text-slate-600">–</span> ${lv}</span>`;
+}
 
-function actualText(d) {
-  if (!d.record) return d.kind === 'missing' ? '<span class="text-rose-600 dark:text-rose-400">—</span>' : '';
-  return d.plannedWorked === null && d.actual != null ? `<b>${formatMinutes(d.actual)}</b>` : '';
+/** Skutečnost: započtené hodiny a změna banky (zeleně přidáno, červeně ubráno). */
+function actualCell(d, rules) {
+  if (!d.record) return d.kind === 'missing' ? '<span class="font-semibold text-rose-600 dark:text-rose-400">—</span>' : '';
+  const res = safeDayResult(d.record, rules);
+  if (!res.complete) return `<span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">${escapeHtml(t('month.inProgress'))}</span>`;
+  const delta = res.bankDelta;
+  const tone = delta > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+    : delta < 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300' : 'text-slate-400 dark:text-slate-500';
+  return `<span class="tabular block font-bold">${formatMinutes(res.credited)}</span>
+    <span class="tabular mt-0.5 inline-block rounded-md px-1 text-[11px] font-semibold ${tone}">${delta ? signed(delta) : '±0:00'}</span>`;
 }
 
 /** Celý popis dne do tooltipu řádku. */
@@ -427,12 +445,14 @@ function rowTitle(d) {
 
 function summaryCard(label, value, sub = '', cls = '') {
   return `
-    <div class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-      <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtml(label)}</p>
-      <p class="tabular mt-0.5 text-lg font-bold ${cls}">${value}</p>
-      ${sub ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(sub)}</p>` : ''}
+    <div class="card p-3.5">
+      <p class="eyebrow">${escapeHtml(label)}</p>
+      <p class="tabular mt-1 text-xl font-bold tracking-tight ${cls}">${value}</p>
+      ${sub ? `<p class="mt-0.5 truncate text-[11px] ${sub.cls ?? 'text-slate-500 dark:text-slate-400'}">${escapeHtml(sub.text ?? sub)}</p>` : ''}
     </div>`;
 }
+
+const tone = (min) => (min > 0 ? 'text-emerald-600 dark:text-emerald-400' : min < 0 ? 'text-rose-600 dark:text-rose-400' : '');
 
 function currentPlan(overridesPatch = null) {
   const { settings, records, overrides } = ctx.getState();
@@ -444,20 +464,38 @@ function currentPlan(overridesPatch = null) {
 function renderMonthPlan() {
   const plan = currentPlan();
   const { summary: s } = plan;
+  const { settings, records, withdrawals } = ctx.getState();
+  const rules = rulesFromSettings(settings);
+  const actual = monthSummary(records, planMonth.y, planMonth.m, withdrawals, rules);
+  const d0 = new Date();
+  const current = planMonth.y === d0.getFullYear() && planMonth.m === d0.getMonth() + 1;
   $('#plan-month-title').textContent = formatMonthYear(planMonth.y, planMonth.m);
-  const devTone = s.deviation === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
-  // na mobilu jsou vidět jen Předpoklad, Odchylka a Průměr, ostatní po rozbalení
+  $('#plan-month-back').hidden = current;
+
+  // Skutečnost (fond, odpracováno, přesčas) a plán (předpoklad s odchylkou) v jedné řadě
   $('#plan-summary').innerHTML = [
-    summaryCard(t('summary.projected'), h(s.projected), t('summary.projectedSub')),
-    summaryCard(t('summary.deviation'), `${signed(s.deviation)} h`, t('summary.deviationSub'), devTone),
-    summaryCard(t('summary.average'), s.averageRegular != null ? h(s.averageRegular) : '—', t('summary.averageSub', { count: s.regularDays })),
+    summaryCard(t('month.fund'), h(actual.fund), t('month.workdays', { count: actual.workdays })),
+    summaryCard(t('month.worked'), h(actual.credited), t('month.workedSub', { hours: formatMinutes(actual.worked) })),
+    summaryCard(t('month.overtime'), `${signed(actual.overtime)} h`, t('month.perMonth'), tone(actual.overtime)),
+    summaryCard(t('summary.projected'), h(s.projected), {
+      text: `${t('summary.deviation')} ${signed(s.deviation)} h`,
+      cls: s.deviation === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
+    }),
   ].join('');
   $('#plan-summary-extra').innerHTML = [
-    summaryCard(t('summary.fund'), h(s.fund)),
-    summaryCard(t('summary.worked'), h(s.worked), t('summary.workedSub')),
+    summaryCard(t('summary.average'), s.averageRegular != null ? h(s.averageRegular) : '—', t('summary.averageSub', { count: s.regularDays })),
     summaryCard(t('summary.remaining'), h(s.planRemaining)),
+    summaryCard(t('month.used'), h(actual.used), t('type.comp')),
   ].join('');
   renderSummaryToggle();
+
+  // plnění fondu: skutečnost plně, zbytek plánu šrafovaně
+  const fund = actual.fund || 1;
+  const pctActual = Math.min(100, (actual.credited / fund) * 100);
+  const pctPlan = Math.max(0, Math.min(100 - pctActual, (s.planRemaining / fund) * 100));
+  $('#month-progress').style.width = `${pctActual}%`;
+  $('#month-progress-plan').style.width = `${pctPlan}%`;
+  $('#month-progress-text').textContent = `${formatMinutes(actual.credited)} / ${formatMinutes(actual.fund)} h (${Math.round(pctActual)} %)`;
 
   renderRelaxHint(s);
 
@@ -472,67 +510,77 @@ function renderMonthPlan() {
 
   const today = todayStr();
   let lastWeek = null;
-  $('#plan-table tbody').innerHTML = plan.days.map((d) => {
+  $('#plan-days').innerHTML = plan.days.map((d) => {
     const dayNum = Number(d.date.slice(8));
     const warnLabel = t(d.warnings.some((w) => CORE_WARNING_KEYS.has(w.key)) ? 'table.warnCore' : 'table.warn');
-    const warn = d.warnings.length ? `<span class="block text-[11px] text-amber-700 dark:text-amber-400">⚠ ${escapeHtml(warnLabel)}</span>` : '';
+    const warn = d.warnings.length ? `<span class="chip bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400">⚠ ${escapeHtml(warnLabel)}</span>` : '';
     const isToday = d.date === today;
-    const weekend = !d.workday && !d.holiday;
-    // týdny: výrazný oddělovač s hlavičkou a jemný odstín pozadí podle parity (odznak L/S zůstává)
+    const off = !d.workday;
     const header = d.week !== lastWeek ? weekHeaderRow(d, plan.days) : '';
     lastWeek = d.week;
-    const rowTone = weekend ? 'bg-slate-100/80 text-slate-500 dark:bg-slate-950/60 dark:text-slate-400' : WEEK_TONE[d.parity].row;
+    const times = timesLine(d);
+    const chips = off && !d.record ? `<span class="text-xs text-slate-400 dark:text-slate-500">${typeText(d)}</span>` : `${typeText(d)}${warn}`;
     return `${header}
-      <tr data-plan-date="${d.date}" title="${escapeHtml(rowTitle(d))}" ${isToday ? 'aria-current="date"' : ''} class="cursor-pointer border-t border-slate-200/70 hover:brightness-95 dark:border-slate-800 ${rowTone} ${isToday ? 'font-semibold outline outline-2 -outline-offset-2 outline-indigo-500' : ''}">
-        <td class="whitespace-nowrap py-1.5 pl-1.5 pr-1"><span class="tabular">${dayNum}.</span> <span class="text-[11px] ${weekend ? '' : 'text-slate-500 dark:text-slate-400'}">${escapeHtml(weekdayShort(d.date))}</span>
-          <span class="rounded px-1 text-[10px] font-bold ${WEEK_TONE[d.parity].badge}" title="${escapeHtml(t('week.badge', { week: d.week, parity: parityLabel(d.parity) }))}">${escapeHtml(t(`parity.short.${d.parity}`))}</span>${isToday ? `<span class="mt-0.5 block w-fit rounded bg-indigo-600 px-1 text-[10px] font-bold text-white">${escapeHtml(t('table.today'))}</span>` : ''}</td>
-        <td class="px-1 py-1.5 text-xs"><div class="max-w-[5.25rem] sm:max-w-none">${typeText(d)}${warn}</div></td>
-        <td class="tabular whitespace-nowrap px-1 py-1.5 text-right">${d.window && !d.record?.arrival ? windowCell(t('table.arriveBy', { time: d.window.arriveBy })) : timeCell(d.record?.arrival, d.plannedWorked !== null ? d.arrival : null)}</td>
-        <td class="tabular whitespace-nowrap px-1 py-1.5 text-right">${d.window ? windowCell(t('table.leaveFrom', { time: d.window.leaveFrom })) : timeCell(d.record?.departure, d.plannedWorked !== null ? d.plannedLeave : null)}</td>
-        <td class="tabular whitespace-nowrap px-1 py-1.5 text-right">${d.plannedWorked !== null && d.kind !== 'absence' ? formatMinutes(d.plannedWorked) : ''}</td>
-        <td class="tabular whitespace-nowrap py-1.5 pl-1 pr-2 text-right">${actualText(d)}</td>
-      </tr>${d.note ? `
-      <tr data-note-for="${d.date}" class="${expandedNotes.has(d.date) ? '' : 'hidden'} md:table-row ${rowTone}">
-        <td colspan="6" class="px-2 pb-2 pt-0 text-xs text-amber-800 dark:text-amber-300">${NOTE_ICON} ${escapeHtml(d.note)}</td>
-      </tr>` : ''}`;
+      <li data-plan-date="${d.date}" ${isToday ? 'aria-current="date"' : ''} class="${flashing(d.date) ? 'flash ' : ''}border-t border-slate-100 first:border-t-0 dark:border-slate-800/80">
+        <button type="button" data-day-row data-expand-source title="${escapeHtml(rowTitle(d))}" class="grid w-full grid-cols-[3.25rem_1fr_3.5rem_4.25rem] items-center gap-x-2 px-3 py-3 text-left transition-colors hover:bg-slate-50 active:bg-slate-100 sm:grid-cols-[3.5rem_1fr_4.5rem_5.5rem] sm:px-4 dark:hover:bg-slate-800/50 dark:active:bg-slate-800 ${off ? 'bg-slate-50/80 dark:bg-slate-950/40' : ''}">
+          <span class="flex flex-col items-center rounded-2xl py-1 ${isToday ? 'bg-indigo-600 text-white shadow-[0_6px_14px_-6px_rgb(79_70_229/.8)]' : ''}">
+            <span class="text-[11px] font-semibold uppercase ${isToday ? 'text-indigo-100' : off ? 'text-rose-500' : 'text-slate-500 dark:text-slate-400'}">${escapeHtml(weekdayShort(d.date))}</span>
+            <span class="tabular text-lg font-bold leading-6">${dayNum}</span>
+          </span>
+          <span class="min-w-0">
+            ${times ? `<span class="block">${times}</span>` : ''}
+            <span class="mt-0.5 flex flex-wrap items-center gap-1">${chips}</span>
+            ${d.note ? `<span class="mt-1 block truncate text-xs text-amber-700 dark:text-amber-300">${NOTE_ICON} ${escapeHtml(d.note)}</span>` : ''}
+            ${d.record?.note ? `<span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">${escapeHtml(d.record.note)}</span>` : ''}
+          </span>
+          <span class="tabular text-right text-sm text-slate-500 dark:text-slate-400">${d.plannedWorked !== null && d.kind !== 'absence' ? formatMinutes(d.plannedWorked) : ''}</span>
+          <span class="text-right text-sm">${actualCell(d, rules)}</span>
+        </button>
+      </li>`;
   }).join('');
 }
 
-/**
- * Odstíny týdnů: lichý teplý, sudý studený. Kontrast textu (slate-900 / slate-100) je v obou
- * režimech přes 12:1; parita je navíc vždy napsaná (odznak L/S a hlavička týdne).
- */
+/** Odstíny týdnů: lichý teplý, sudý studený; parita je vždy i napsaná. */
 const WEEK_TONE = {
   odd: {
-    row: 'bg-amber-50/60 dark:bg-amber-950/20',
-    header: 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/40 dark:text-amber-100 dark:border-amber-700',
+    header: 'bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100',
     badge: 'bg-amber-200 text-amber-900 dark:bg-amber-800/70 dark:text-amber-100',
   },
   even: {
-    row: 'bg-sky-50/60 dark:bg-sky-950/20',
-    header: 'bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-900/40 dark:text-sky-100 dark:border-sky-700',
+    header: 'bg-sky-50 text-sky-900 dark:bg-sky-950/30 dark:text-sky-100',
     badge: 'bg-sky-200 text-sky-900 dark:bg-sky-800/70 dark:text-sky-100',
   },
 };
 
-/** Hlavička týdne v tabulce: číslo týdne, lichý/sudý a rozsah dat (v rámci zobrazeného měsíce). */
+/** Hlavička týdne: číslo týdne, lichý/sudý a rozsah dat (v rámci zobrazeného měsíce). */
 function weekHeaderRow(d, days) {
   const inWeek = days.filter((x) => x.week === d.week);
   const from = formatDayMonth(inWeek[0].date);
   const to = formatDayMonth(inWeek[inWeek.length - 1].date);
   return `
-      <tr class="week-sep border-t-2 ${WEEK_TONE[d.parity].header}">
-        <th colspan="6" scope="rowgroup" class="px-2 py-1.5 text-left text-xs font-bold">
-          <span class="mr-1 rounded px-1 text-[10px] ${WEEK_TONE[d.parity].badge}">${escapeHtml(t(`parity.short.${d.parity}`))}</span>${escapeHtml(t('table.weekHeader', { week: d.week, parity: parityLabel(d.parity), from, to }))}
-        </th>
-      </tr>`;
+      <li class="flex items-center gap-2 border-t border-slate-100 px-3 py-1.5 text-xs font-semibold first:border-t-0 sm:px-4 dark:border-slate-800/80 ${WEEK_TONE[d.parity].header}">
+        <span class="rounded-md px-1.5 text-[10px] font-bold ${WEEK_TONE[d.parity].badge}">${escapeHtml(t(`parity.short.${d.parity}`))}</span>${escapeHtml(t('table.weekHeader', { week: d.week, parity: parityLabel(d.parity), from, to }))}
+      </li>`;
 }
 
-/** Posune tabulku plánu tak, aby byl dnešek ve výřezu (jen v aktuálním měsíci). */
+/** Posune seznam tak, aby byl dnešek ve výřezu (jen v aktuálním měsíci). */
 export function scrollPlanToToday() {
   const row = document.querySelector(`[data-plan-date="${todayStr()}"]`);
-  if (row && !$('#tab-plan').hidden) row.scrollIntoView({ block: 'center' });
+  if (row && !$('#tab-month').hidden) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
+
+/** Zobrazený měsíc (pro export CSV). */
+export function getPlanMonth() {
+  return { ...planMonth };
+}
+
+// Řádky čerstvě změněné uživatelem krátce zablikají (i když je snímek Firestore mezitím překreslí).
+const flashUntil = new Map();
+function markFlash(dates) {
+  const until = performance.now() + 900;
+  for (const date of dates) flashUntil.set(date, until);
+}
+const flashing = (date) => (flashUntil.get(date) ?? 0) > performance.now();
 
 let summaryExpanded = false;
 function renderSummaryToggle() {
@@ -571,13 +619,18 @@ export function openPlanSettings(tab = settingsTab) {
   document.querySelector(`[data-settings-tab="${tab}"]`).focus();
 }
 
+function setPlanMonth(next, direction = null) {
+  planMonth = next;
+  renderMonthPlan();
+  reveal($('[data-swipe-month]'), direction);
+}
+
 function shiftPlanMonth(delta) {
   let { y, m } = planMonth;
   m += delta;
   if (m < 1) { m = 12; y--; }
   if (m > 12) { m = 1; y++; }
-  planMonth = { y, m };
-  renderMonthPlan();
+  setPlanMonth({ y, m }, delta > 0 ? 'next' : 'prev');
 }
 
 // ---------------------------------------------------------------------------
@@ -866,6 +919,68 @@ function undoBulk() {
 }
 
 // ---------------------------------------------------------------------------
+// Dovolená / nemoc v rozsahu od–do
+// ---------------------------------------------------------------------------
+function rangeResult() {
+  const f = $('#form-range');
+  return absenceRange({ from: f.from.value, to: f.to.value || f.from.value, type: f.type.value, records: ctx.getState().records });
+}
+
+function updateRangeDialog() {
+  const f = $('#form-range');
+  if (f.from.value && (!f.to.value || f.to.value < f.from.value)) f.to.value = f.from.value;
+  const r = rangeResult();
+  setError($('#range-error'), r.error ? tr(r.error) : null);
+  const replaced = r.ops.filter((o) => o.before).length;
+  const lines = r.error ? [] : [
+    `<p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(t('range.preview', { count: r.ops.length, type: typeLabel(f.type.value).toLowerCase() }))}</p>`,
+    r.skippedOff ? `<p>${escapeHtml(t('range.skippedOff', { count: r.skippedOff }))}</p>` : '',
+    replaced ? `<p class="text-amber-700 dark:text-amber-400">${escapeHtml(t('range.replaced', { count: replaced }))}</p>` : '',
+    r.kept.length ? `<p>${escapeHtml(t('range.kept', { count: r.kept.length, dates: r.kept.map(formatDayMonth).join(', ') }))}</p>` : '',
+  ];
+  $('#range-preview').innerHTML = lines.join('');
+  $('#range-preview').hidden = Boolean(r.error);
+  $('#range-ok').disabled = Boolean(r.error) || !r.ops.length;
+}
+
+export function openRangeDialog(date = todayStr()) {
+  const f = $('#form-range');
+  f.from.value = date;
+  f.to.value = date;
+  updateRangeDialog();
+  const dlg = $('#dlg-range');
+  dlg.returnValue = '';
+  dlg.showModal();
+}
+
+function initRangeDialog() {
+  const f = $('#form-range');
+  f.addEventListener('input', updateRangeDialog);
+  f.addEventListener('change', updateRangeDialog);
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-range]')) openRangeDialog();
+  });
+  $('#dlg-range').addEventListener('close', () => {
+    if ($('#dlg-range').returnValue !== 'ok') return;
+    const r = rangeResult();
+    if (r.error || !r.ops.length) return;
+    const type = typeLabel(f.type.value);
+    ctx.saveDays(r.ops.map((o) => ({ date: o.date, record: o.after })));
+    markFlash(r.ops.map((o) => o.date));
+    haptic();
+    toast(t('range.saved', { count: r.ops.length, type: type.toLowerCase() }), 'success', {
+      action: {
+        label: t('entry.undo'),
+        onClick() {
+          ctx.saveDays(r.ops.map((o) => ({ date: o.date, record: o.before })));
+          toast(t('entry.undone'));
+        },
+      },
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Inicializace a vykreslení
 // ---------------------------------------------------------------------------
 export function initPlanView(context) {
@@ -880,8 +995,9 @@ export function initPlanView(context) {
   $('#btn-plan-next').addEventListener('click', () => shiftPlanMonth(1));
   $('#btn-plan-today').addEventListener('click', () => {
     const d = new Date();
-    planMonth = { y: d.getFullYear(), m: d.getMonth() + 1 };
-    renderMonthPlan();
+    const next = { y: d.getFullYear(), m: d.getMonth() + 1 };
+    const dir = next.y * 12 + next.m > planMonth.y * 12 + planMonth.m ? 'next' : next.y * 12 + next.m < planMonth.y * 12 + planMonth.m ? 'prev' : null;
+    setPlanMonth(next, dir);
     scrollPlanToToday();
   });
   $('#btn-bulk-fill').addEventListener('click', openBulkFill);
@@ -921,16 +1037,7 @@ export function initPlanView(context) {
   $('#btn-bulk-undo-close').addEventListener('click', () => { lastBulk = null; renderBulkUndo(); });
   $('#form-rules').addEventListener('change', updateRulesDialog);
   $('#form-rules').addEventListener('input', updateRulesDialog);
-  $('#plan-table').addEventListener('click', (e) => {
-    const toggle = e.target.closest('[data-toggle-note]');
-    if (toggle) {
-      // poznámka se na mobilu rozbalí pod řádkem (na desktopu je vidět vždy)
-      const date = toggle.dataset.toggleNote;
-      if (expandedNotes.has(date)) expandedNotes.delete(date); else expandedNotes.add(date);
-      $(`[data-note-for="${date}"]`)?.classList.toggle('hidden', !expandedNotes.has(date));
-      return;
-    }
-    if (e.target.closest('[data-note-for]')) return;
+  $('#plan-days').addEventListener('click', (e) => {
     const row = e.target.closest('[data-plan-date]');
     if (!row) return;
     const date = row.dataset.planDate;
@@ -938,6 +1045,22 @@ export function initPlanView(context) {
     if (canEditOverride(d, todayStr())) openOverrideDialog(date);
     else ctx.openDayDialog(date);
   });
+  swipeable($('[data-swipe-month]'), (dir) => shiftPlanMonth(dir === 'next' ? 1 : -1));
+
+  // Méně používané akce měsíce jsou v nabídce „⋯“ (méně voleb na očích)
+  const moreBtn = $('#btn-month-more');
+  const menu = $('#month-menu');
+  const setMenu = (open) => {
+    menu.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', String(open));
+  };
+  moreBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+  menu.addEventListener('click', () => setMenu(false));
+  document.addEventListener('click', (e) => { if (!e.target.closest('#month-menu')) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  $('#btn-legend').addEventListener('click', () => $('#dlg-legend').showModal());
+
+  initRangeDialog();
 
   const ovForm = $('#form-override');
   ovForm.addEventListener('input', updateOverrideDialog);

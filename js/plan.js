@@ -1097,3 +1097,57 @@ export function fillCandidates({ year, month, today, settings, records, override
   }
   return list;
 }
+
+// ---------------------------------------------------------------------------
+// Nepřítomnost v rozsahu (dovolená, nemoc… od–do)
+// ---------------------------------------------------------------------------
+
+/** Typy, které lze zadat v rozsahu od–do (celé dny). */
+export const RANGE_TYPES = Object.freeze([DAY_TYPES.VACATION, DAY_TYPES.SICK]);
+
+/** Nejdelší rozsah v dnech (ochrana před překlepem v roce). */
+export const RANGE_MAX_DAYS = 92;
+
+/**
+ * Co udělat s dnem v rozsahu, který už má záznam docházky.
+ * @param {object} existing uložený záznam {type, arrival, departure, absenceHours, filled, note}
+ * @param {string} type     zadávaný typ nepřítomnosti
+ * @returns {'replace'|'keep'} replace = přepsat celým dnem nepřítomnosti, keep = ponechat beze změny
+ */
+export function rangeExistingPolicy(existing, type) {
+  // TODO(human): rozhodni, které existující záznamy rozsah přepíše a které ponechá.
+  return 'keep';
+}
+
+/**
+ * Celodenní nepřítomnost v rozsahu od–do (včetně). Jen pracovní dny – víkendy a svátky
+ * se přeskočí (nemají fond). Záznamy mají stejný tvar jako store.saveDay.
+ * @returns {{ ops: Array<{date, before, after}>, kept: string[], skippedOff: number, error: {key,params}|null }}
+ */
+export function absenceRange({ from, to, type, records }) {
+  const empty = { ops: [], kept: [], skippedOff: 0, error: null };
+  if (!RANGE_TYPES.includes(type)) return { ...empty, error: { key: 'error.unknownType' } };
+  const a = parseDate(from);
+  const b = parseDate(to);
+  if (!a || !b) return { ...empty, error: { key: 'error.invalidDate' } };
+  if (from > to) return { ...empty, error: { key: 'range.error.order' } };
+  const recMap = new Map(records.map((r) => [r.date, r]));
+  const out = { ...empty, ops: [], kept: [] };
+  const cur = new Date(Date.UTC(a.y, a.m - 1, a.d));
+  for (let i = 0; ; i++) {
+    if (i >= RANGE_MAX_DAYS) return { ...empty, error: { key: 'range.error.tooLong', params: { max: RANGE_MAX_DAYS } } };
+    const date = cur.toISOString().slice(0, 10);
+    if (date > to) break;
+    cur.setUTCDate(cur.getUTCDate() + 1);
+    if (!isWorkday(date)) { out.skippedOff++; continue; }
+    const before = recMap.get(date) ?? null;
+    if (before && before.type === type && (before.absenceHours == null || before.absenceHours === '')) continue; // už je
+    if (before && rangeExistingPolicy(before, type) === 'keep') { out.kept.push(date); continue; }
+    out.ops.push({
+      date,
+      before,
+      after: { date, type, arrival: null, departure: null, absenceHours: null, filled: false, note: before?.note ?? '' },
+    });
+  }
+  return out;
+}

@@ -56,12 +56,12 @@ export function subscribe(uid, {
 
 const hoursOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
-/** Uloží (přepíše) záznam dne. */
-export function saveDay(uid, record) {
+/** Data záznamu dne pro Firestore. */
+function dayData(record) {
   const absenceHours = record.type === 'work' ? null : hoursOrNull(record.absenceHours);
   // časy má pracovní den a částečná nepřítomnost
   const timed = record.type === 'work' || absenceHours !== null;
-  const data = {
+  return {
     type: record.type,
     arrival: timed ? record.arrival || null : null,
     departure: timed ? record.departure || null : null,
@@ -70,7 +70,25 @@ export function saveDay(uid, record) {
     note: record.note?.trim() || '',
     updatedAt: serverTimestamp(),
   };
-  return setDoc(doc(attendanceCol(uid), record.date), data);
+}
+
+/** Uloží (přepíše) záznam dne. */
+export function saveDay(uid, record) {
+  return setDoc(doc(attendanceCol(uid), record.date), dayData(record));
+}
+
+/**
+ * Zapíše více dnů najednou (atomicky): [{date, record}] – record null = smazat.
+ * Používá zadání nepřítomnosti v rozsahu i jeho vrácení.
+ */
+export function saveDays(uid, ops) {
+  const batch = writeBatch(db);
+  for (const { date, record } of ops) {
+    const ref = doc(attendanceCol(uid), date);
+    if (record) batch.set(ref, dayData({ ...record, date }));
+    else batch.delete(ref);
+  }
+  return batch.commit();
 }
 
 export function deleteDay(uid, date) {
