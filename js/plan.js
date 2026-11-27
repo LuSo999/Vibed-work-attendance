@@ -602,10 +602,10 @@ export function bulkRelaxAnchor({ from, to, strength, today, settings, overrides
   for (let i = 0; date <= to && i < 400; i++, date = addDaysStr(date, 1)) {
     if (!isWorkday(date)) continue;
     const before = ovMap.get(date) ?? null;
-    // jen dny, kde kotva určuje konec a druhý konec není pevný (plně pevné dny z rozvrhu se neuvolňují)
+    // jen dny, kde jeden konec doplnila kotva (i když je druhý pevný z rozvrhu – posune se pak jen kotva);
+    // dny s oběma pevnými časy se neuvolňují
     const ends = dayEnds(date, s, { override: before });
-    const relaxable = ends.anchored === 'arrival' ? !ends.explicitLeave : ends.anchored === 'leave' && !ends.explicitArrival;
-    if (!relaxable || before?.anchorStrength === strength) continue;
+    if (!ends.anchored || before?.anchorStrength === strength) continue;
     ops.push({ date, before, after: { ...(before ?? {}), date, anchorStrength: strength } });
   }
   return ops;
@@ -906,7 +906,10 @@ export function anchorRelaxSuggestion({ year, month, today, settings, records, o
   if (!before) return null;
   const s = normalizeSettings(settings);
   const regular = plan.days.filter((d) => d.kind === 'regular');
-  const candidates = regular.filter((d) => d.anchorStrength === 'hard' && dayEnds(d.date, s, { override: d.override, record: d.record }).anchored);
+  const anchored = (d) => dayEnds(d.date, s, { override: d.override, record: d.record }).anchored;
+  // běžné dny s pevnou kotvou a „pevné“ dny, kde pevný je jen jeden konec a druhý doplnila kotva
+  const candidates = plan.days.filter((d) => (d.kind === 'regular' && d.anchorStrength === 'hard' && anchored(d))
+    || (d.kind === 'fixed' && anchored(d)));
   if (!candidates.length) {
     // kotva zbývajících dnů už je uvolněná → není co nabízet; jinak zbývají jen pevné dny
     return { helps: false, reason: regular.some((d) => d.anchorStrength !== 'hard') ? 'alreadyRelaxed' : 'noDays', before };

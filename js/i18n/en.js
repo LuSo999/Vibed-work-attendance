@@ -647,7 +647,7 @@ export default {
   'today.howRelaxed': 'anchor moved',
   'plan.bulkRelax': 'Relax the anchor in a range…',
   'bulkRelax.title': 'Relax the anchor in a range',
-  'bulkRelax.intro': 'For today and future work days in the range the anchor is relaxed (a day exception takes precedence over the settings). Days with fixed times from the schedule stay fixed.',
+  'bulkRelax.intro': 'For today and future work days in the range the anchor is relaxed (a day exception takes precedence over the settings). On a day with one fixed time from the schedule only the anchor moves; days with both times fixed stay fixed.',
   'bulkRelax.ok': 'Relax the anchor',
   'bulkRelax.none': 'There is no today or future work day in the range where the anchor could be relaxed.',
   'bulkRelax.done': {
@@ -664,7 +664,7 @@ export default {
   'relax.apply': 'Relax',
   'relax.keep': 'Keep',
   'relax.noHelpTitle': 'The month cannot be balanced',
-  'relax.noDays': 'Relaxing the anchor will not help: only days with fixed times remain.',
+  'relax.noDays': 'Relaxing the anchor will not help: only days with both times fixed remain.',
   'relax.noEffect': 'Relaxing the anchor will not help: even moving the anchor within the core time and bounds does not balance the month.',
   'relax.done': { one: 'Anchor relaxed for {count} day.', other: 'Anchor relaxed for {count} days.' },
   // Carrying overtime over between months

@@ -661,7 +661,7 @@ export default {
   'today.howRelaxed': 'kotva posunuta',
   'plan.bulkRelax': 'Uvolnit kotvu v rozsahu…',
   'bulkRelax.title': 'Uvolnit kotvu v rozsahu',
-  'bulkRelax.intro': 'Pro dnešní a budoucí pracovní dny v rozsahu se kotva uvolní (výjimka dne má přednost před nastavením). Dny s pevnými časy z rozvrhu zůstávají pevné.',
+  'bulkRelax.intro': 'Pro dnešní a budoucí pracovní dny v rozsahu se kotva uvolní (výjimka dne má přednost před nastavením). U dne s jedním pevným časem z rozvrhu se posune jen kotva; dny s oběma pevnými časy zůstávají pevné.',
   'bulkRelax.ok': 'Uvolnit kotvu',
   'bulkRelax.none': 'V rozsahu není žádný dnešní ani budoucí pracovní den, kde by šla kotva uvolnit.',
   'bulkRelax.done': {
@@ -682,7 +682,7 @@ export default {
   'relax.apply': 'Uvolnit',
   'relax.keep': 'Ponechat',
   'relax.noHelpTitle': 'Měsíc nelze vyrovnat',
-  'relax.noDays': 'Uvolnění kotvy nepomůže: zbývají jen dny s pevnými časy.',
+  'relax.noDays': 'Uvolnění kotvy nepomůže: zbývají jen dny s oběma pevnými časy.',
   'relax.noEffect': 'Uvolnění kotvy nepomůže: ani posun kotvy v mezích povinné doby a hranic měsíc nevyrovná.',
   'relax.done': {
     one: 'Kotva uvolněna pro {count} den.', few: 'Kotva uvolněna pro {count} dny.', many: 'Kotva uvolněna pro {count} dne.', other: 'Kotva uvolněna pro {count} dnů.',

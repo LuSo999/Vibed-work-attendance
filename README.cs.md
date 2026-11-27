@@ -225,11 +225,11 @@ za ozubeným kolečkem **⚙ Nastavení** na stránce Měsíc – na počítači
 - Plánovaný pobyt pokryje celou povinnou dobu, kdykoli na ni hodiny stačí (přestávka se odečítá skokově, 5:30 h práce tak znamená
   odchod v konci povinné doby, ne o půl hodiny dřív).
 - **Dočasné uvolnění:** v dialogu dne „Uvolnit kotvu pro tento den“ (kolem / vypnuto) a hromadně **Uvolnit kotvu v rozsahu…**
-  (dnešní a budoucí pracovní dny, kde kotva určuje konec dne; vratné jedním krokem).
+  (dnešní a budoucí pracovní dny, kde kotva určuje jeden konec dne – i když je druhý pevný z rozvrhu; vratné jedním krokem).
 - **Doporučení:** když měsíc nejde vyrovnat a uvolnění kotvy by pomohlo, Plán nabídne „Měsíc nelze vyrovnat kvůli pevné kotvě. Uvolnit na
   zbývající dny?“ s náhledem (kolik hodin se vyrovná, které dny se změní). **Uvolnit** vytvoří výjimky `anchorStrength: 'soft'` pro zbývající
-  běžné dny (vratné jedním krokem), **Ponechat** hlášku pro daný měsíc skryje do obnovení stránky (nic se neukládá). Pokud uvolnění nepomůže
-  (zbývají jen pevné dny nebo ani posun kotvy měsíc nevyrovná), hláška to řekne.
+  dny s kotvou, včetně dnů s pevným odchodem či příchodem z rozvrhu (vratné jedním krokem), **Ponechat** hlášku pro daný měsíc skryje do obnovení stránky (nic se neukládá). Pokud uvolnění nepomůže
+  (zbývají jen dny s oběma pevnými časy nebo ani posun kotvy měsíc nevyrovná), hláška to řekne.
 
 **Seznam dnů:** u každého dne časy příchodu a odchodu (skutečné normálně, plánované kurzívou), sloupec Plán (h) a sloupec
 Skutečnost (h) se změnou banky – zeleně +, když den přidal nad fond, červeně −, když z něj ubral. Týdny odděluje hlavička

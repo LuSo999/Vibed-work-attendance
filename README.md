@@ -225,11 +225,11 @@ panel behind the gear **⚙ Settings** on the Month page – a modal window on d
 - The planned stay covers the whole core time whenever the hours allow it (the break is deducted stepwise, so 5:30 h of work means
   leaving at the end of the core time, not half an hour earlier).
 - **Temporary relaxation:** "Relax the anchor for this day" (around / off) in the day dialog and in bulk with **Relax the anchor in a range…**
-  (today's and future work days where the anchor sets an end of the day; undoable in one step).
+  (today's and future work days where the anchor sets one end of the day – even if the other is fixed by the schedule; undoable in one step).
 - **Suggestion:** when the month cannot be balanced and relaxing the anchor would help, the Plan offers "The month cannot be balanced because
   of the fixed anchor. Relax it for the remaining days?" with a preview (how many hours get balanced, which days change). **Relax** creates
-  `anchorStrength: 'soft'` exceptions for the remaining regular days (undoable in one step), **Keep** hides the notice for that month until
-  the page is reloaded (nothing is stored). If relaxing does not help (only fixed days remain or even moving the anchor does not balance the
+  `anchorStrength: 'soft'` exceptions for the remaining days with an anchor, including days with a fixed departure or arrival from the schedule (undoable in one step), **Keep** hides the notice for that month until
+  the page is reloaded (nothing is stored). If relaxing does not help (only days with both times fixed remain or even moving the anchor does not balance the
   month), the notice says so.
 
 **Day list:** each day shows arrival and departure (actual in regular type, planned in italics), the Plan (h) column and the

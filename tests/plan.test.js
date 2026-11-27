@@ -934,8 +934,8 @@ test('pevný odchod z rozvrhu: s pevnou kotvou je den pevný, s uvolněnou se sm
   }
 });
 
-test('kotva „kolem“ u dne s pevným odchodem: příchod se posune od preferovaného jen o potřebnou dobu', () => {
-  // listopad 2026: 20 pracovních dnů (17. 11. svátek); do 26. 11. odpracováno o 3:15 h víc než fond
+/** Listopad 2026: 20 pracovních dnů (17. 11. svátek); do 26. 11. o 3:15 h víc než fond, dnes příchod v 8:00. */
+function novemberSurplus() {
   const records = [];
   for (let d = 2; d <= 26; d++) {
     const date = `2026-11-${String(d).padStart(2, '0')}`;
@@ -944,11 +944,15 @@ test('kotva „kolem“ u dne s pevným odchodem: příchod se posune od prefero
     records.push(work(date, '06:00', date === '2026-11-03' ? '17:45' : '14:30'));
   }
   records.push(work('2026-11-27', '08:00', null)); // dnes přišel v 8:00
-  const p = plan({
+  return {
     year: 2026, month: 11, today: '2026-11-27', records,
-    anchorMode: 'arrival', anchorTime: '06:20', anchorStrength: 'soft', coreStart: '09:00', coreEnd: '14:00',
+    anchorMode: 'arrival', anchorTime: '06:20', coreStart: '09:00', coreEnd: '14:00',
     earliestArrival: '06:00', latestDeparture: '19:00', schedule: { odd: { 1: '14:50' } },
-  });
+  };
+}
+
+test('kotva „kolem“ u dne s pevným odchodem: příchod se posune od preferovaného jen o potřebnou dobu', () => {
+  const p = plan({ ...novemberSurplus(), anchorStrength: 'soft' });
   const fri = day(p, '2026-11-27');
   assert.equal(fri.plannedWorked, 5 * H + 30);
   assert.equal(fri.plannedLeave, '14:00');                  // pobyt pokryje povinnou dobu (ne 13:30)
@@ -1006,10 +1010,15 @@ test('doporučení uvolnit kotvu: pomůže, nepomůže, není potřeba', () => {
   assert.ok(sug.ops.every((o) => o.after.anchorStrength === 'soft'));
   // vyrovnaný měsíc → nic
   assert.equal(anchorRelaxSuggestion({ year: 2027, month: 2, today: '2027-02-01', settings: settings(), records: [] }), null);
-  // zbývají jen pevné dny → uvolnění nepomůže
-  const allFixed = { odd: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, '14:00'])), even: Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, '14:00'])) };
+  // zbývají jen dny s oběma pevnými časy → není co uvolnit
+  const week = (v) => Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, v]));
+  const allFixed = { odd: week({ arriveAt: '06:00', leaveAt: '14:00' }), even: week({ arriveAt: '06:00', leaveAt: '14:00' }) };
   const none = anchorRelaxSuggestion({ year: 2027, month: 2, ...MID, settings: settings({ schedule: allFixed }) });
   assert.deepEqual(none, { helps: false, reason: 'noDays', before: none.before });
+  // jen pevné odchody (příchod z kotvy) → uvolnění posune příchody
+  const leaveOnly = anchorRelaxSuggestion({ year: 2027, month: 2, ...MID, settings: settings({ schedule: { odd: week('14:00'), even: week('14:00') } }) });
+  assert.equal(leaveOnly.helps, true);
+  assert.ok(leaveOnly.changed.length > 0);
   // kotva už je uvolněná a nedostatek je větší, než dny unesou → nic dalšího nenabízí
   assert.equal(anchorRelaxSuggestion({ year: 2027, month: 2, today: '2027-02-22', settings: settings({ anchorStrength: 'soft' }), records: [] }).reason, 'alreadyRelaxed');
   // po použití doporučení (výjimky soft) taky nic dalšího
@@ -1113,4 +1122,22 @@ test('volná kotva s částečnou nepřítomností: nepřítomnost zkrátí prá
   assert.equal(tue.looseAnchor, true);
   assert.equal(tue.absence, 2 * H);
   assert.equal(tue.base, 6 * H);                            // 06:00–14:30 = 8:30 pobytu − 2 h lékař → 6:30 pobytu → 6:00 práce
+});
+
+test('pevná kotva: doporučení i hromadné uvolnění berou i den s pevným odchodem z rozvrhu', () => {
+  const base = novemberSurplus();
+  const p = plan({ ...base, anchorStrength: 'hard' });
+  assert.equal(day(p, '2026-11-30').kind, 'fixed');
+  assert.equal(p.summary.unbalanced, -45);                  // přebývá 0:45, pondělí se s pevnou kotvou nezkrátí
+  const { year, month, today, records, ...patch } = base;
+  const sug = anchorRelaxSuggestion({ year, month, today, records, settings: settings({ ...patch, anchorStrength: 'hard' }) });
+  assert.equal(sug.helps, true);
+  assert.equal(sug.after, 0);
+  assert.deepEqual(sug.changed, ['2026-11-30']);
+  assert.deepEqual(sug.ops.map((o) => o.date), ['2026-11-30']);
+  const ops = bulkRelaxAnchor({ from: '2026-11-27', to: '2026-11-30', strength: 'soft', today, settings: settings({ ...patch, anchorStrength: 'hard' }) });
+  assert.deepEqual(ops.map((o) => o.date), ['2026-11-27', '2026-11-30']); // bez záznamu dne je i dnešek z kotvy
+  // den s oběma pevnými časy se neuvolňuje
+  const both = bulkRelaxAnchor({ from: '2026-11-30', to: '2026-11-30', strength: 'soft', today, settings: settings({ ...patch, schedule: { odd: { 1: { arriveAt: '07:00', leaveAt: '14:50' } } } }) });
+  assert.deepEqual(both, []);
 });
