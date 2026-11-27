@@ -676,7 +676,7 @@ export default {
   'bank.toolsSummary': 'Withdrawals and time off from the bank',
   'bank.emptyMonth': 'There is no overtime to take this month (overtime is not carried over between months).',
   // Vacation / sick leave from–to
-  'range.open': 'Vacation / sick from–to',
+  'range.open': 'Vacation / sick',
   'range.title': 'Vacation or sick leave',
   'range.intro': 'Records whole days of absence in a range. Weekends and holidays are skipped.',
   'range.save': 'Record',

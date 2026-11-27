@@ -696,7 +696,7 @@ export default {
   'bank.toolsSummary': 'Čerpání a výběry z banky',
   'bank.emptyMonth': 'V tomto měsíci nejsou přesčasy k výběru (přesčasy se mezi měsíci nepřenášejí).',
   // Dovolená / nemoc v rozsahu od–do
-  'range.open': 'Dovolená / nemoc od–do',
+  'range.open': 'Dovolená / nemoc',
   'range.title': 'Dovolená nebo nemoc',
   'range.intro': 'Zapíše celé dny nepřítomnosti v rozsahu. Víkendy a svátky se přeskočí.',
   'range.save': 'Zapsat',
