@@ -124,14 +124,18 @@ function renderWeeks(settings, avgRegular) {
   const warnings = settingsWarnings(settings).filter((w) => w.field === 'schedule');
   for (const week of ['odd', 'even']) {
     for (const day of [1, 2, 3, 4, 5]) {
-      const { arr, lv } = scheduleEnds(settings, settings.schedule[week][day]);
+      const sched = settings.schedule[week][day];
+      const { arr, lv } = scheduleEnds(settings, sched);
       const hoursEl = root.querySelector(`[data-hours="${week}-${day}"]`);
-      if (arr !== null && lv !== null) {
+      // jeden konec z kotvy „kolem“/„vypnuto“ není pevný – kotva se smí posunout
+      const looseAnchor = settings.anchorStrength !== 'hard' && !(sched.arriveAt && sched.leaveAt);
+      if (arr !== null && lv !== null && !looseAnchor) {
         const worked = workedForStay(Math.max(0, lv - arr), rulesFromSettings(settings));
         hoursEl.innerHTML = `<span class="font-semibold">${escapeHtml(t('schedule.fixedDay', { hours: h(worked) }))}</span>`;
         hoursEl.title = t('schedule.fixedDayTitle', { from: toTimeString(arr), to: toTimeString(lv) });
       } else {
-        const what = t(arr === null ? 'schedule.computeArrival' : 'schedule.computeLeave');
+        const arrivalMoves = arr === null || (looseAnchor && !sched.arriveAt);
+        const what = t(arrivalMoves ? 'schedule.computeArrival' : 'schedule.computeLeave');
         const avg = avgRegular != null ? ` · ≈ ${h(avgRegular)}` : '';
         hoursEl.innerHTML = `<span class="text-slate-500 dark:text-slate-400">${escapeHtml(what + avg)}</span>`;
         hoursEl.title = t('schedule.regularTitle');

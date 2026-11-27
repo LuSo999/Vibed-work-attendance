@@ -1087,3 +1087,30 @@ test('rozsah: ručně zapsaná docházka zůstane, doplněný den a jiná nepř�
   assert.equal(r.ops[1].after.note, 'hory');
   assert.equal(r.ops[1].before.type, 'vacation');
 });
+
+test('kotva odchodu „kolem“ po zaznamenaném příchodu: posouvá se odchod, s pevnou kotvou ne', () => {
+  for (const anchorStrength of ['hard', 'soft']) {
+    const records = [...SURPLUS, work('2027-02-15', '07:00', null)];
+    const p = plan({ ...MID, records, anchorMode: 'departure', anchorTime: '15:30', anchorStrength });
+    const mon = day(p, '2027-02-15');
+    assert.equal(mon.arrival, '07:00', anchorStrength);
+    if (anchorStrength === 'hard') {
+      assert.equal(mon.kind, 'fixed');
+      assert.equal(mon.plannedLeave, '15:30');
+    } else {
+      assert.equal(mon.kind, 'regular');
+      assert.equal(mon.looseAnchor, true);
+      assert.equal(mon.flex, 'leave');
+      assert.ok(mon.plannedLeave >= '14:00' && mon.plannedLeave <= '15:30', mon.plannedLeave); // nejdřív konec povinné doby
+    }
+  }
+});
+
+test('volná kotva s částečnou nepřítomností: nepřítomnost zkrátí práci jako u pevného dne', () => {
+  const ov = [{ date: '2027-02-16', absenceType: 'doctor', absenceHours: 2, anchorStrength: 'soft' }];
+  const p = plan({ today: '2027-02-01', overrides: ov, schedule: { odd: { 2: '14:30' }, even: { 2: '14:30' } } });
+  const tue = day(p, '2027-02-16');
+  assert.equal(tue.looseAnchor, true);
+  assert.equal(tue.absence, 2 * H);
+  assert.equal(tue.base, 6 * H);                            // 06:00–14:30 = 8:30 pobytu − 2 h lékař → 6:30 pobytu → 6:00 práce
+});

@@ -740,7 +740,8 @@ export function buildMonthPlan({ year, month, today, settings, records, override
       day.flex = ends.anchored === 'arrival' ? 'arrival' : 'leave';
       day.fixedTime = day.flex === 'leave' ? arr : lv;
       const flexStay = (bound) => Math.max(0, day.flex === 'arrival' ? lv - bound : bound - arr);
-      const base = Math.min(maxWorked, workedForStay(Math.max(0, lv - arr - absMin), dayRules));
+      // jako u pevného dne: nepřítomnost proběhne před prací, není-li zaznamenaný skutečný příchod
+      const base = Math.min(maxWorked, workedForStay(Math.max(0, lv - arr - (ends.actualArrival ? 0 : absMin)), dayRules));
       day.base = base;
       day.min = base; // 1. průchod nemá co posunout – druhý konec je pevný
       day.max = base;

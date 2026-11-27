@@ -218,7 +218,12 @@ za ozubeným kolečkem **⚙ Nastavení** na stránce Měsíc – na počítači
   `latestDeparture − earliestArrival`. Tabulka místo časů ukazuje okno „do HH:MM / od HH:MM“ a štítek „bez kotvy“. Karta Dnes před
   příchodem ukáže okno a cílové hodiny, po zaznamenaném příchodu dopočítá odchod ze skutečného příchodu. Doplnění docházky za proběhlé
   dny dál vychází z času kotvy.
-- Dny s pevnými časy z rozvrhu (např. vyzvedávání) a výjimky s pevnými časy či hodinami zůstávají pevné ve všech režimech.
+- Pevné časy z rozvrhu (např. vyzvedávání) a z výjimek se nikdy neposunou. Den, kde je pevný jen jeden konec a druhý doplnila kotva,
+  je s pevnou kotvou pevný den; s kotvou „kolem“ (i „vypnuto“) se při nevyrovnaném měsíci posune jen kotevní konec – při přebytku
+  příchod nejpozději na `coreStart` (resp. odchod nejdřív na `coreEnd`), při nedostatku až na `earliestArrival` / `latestDeparture`.
+  Výjimky s pevnými hodinami nebo oběma časy zůstávají pevné ve všech režimech.
+- Plánovaný pobyt pokryje celou povinnou dobu, kdykoli na ni hodiny stačí (přestávka se odečítá skokově, 5:30 h práce tak znamená
+  odchod v konci povinné doby, ne o půl hodiny dřív).
 - **Dočasné uvolnění:** v dialogu dne „Uvolnit kotvu pro tento den“ (kolem / vypnuto) a hromadně **Uvolnit kotvu v rozsahu…**
   (dnešní a budoucí pracovní dny, kde kotva určuje konec dne; vratné jedním krokem).
 - **Doporučení:** když měsíc nejde vyrovnat a uvolnění kotvy by pomohlo, Plán nabídne „Měsíc nelze vyrovnat kvůli pevné kotvě. Uvolnit na

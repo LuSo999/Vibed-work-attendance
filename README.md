@@ -218,7 +218,12 @@ panel behind the gear **⚙ Settings** on the Month page – a modal window on d
   `latestDeparture − earliestArrival`. Instead of times the table shows the window "by HH:MM / from HH:MM" and the "no anchor" tag. Before
   arrival the Today card shows the window and target hours; after a recorded arrival it computes the departure from the actual arrival.
   Filling in attendance for past days still uses the anchor time.
-- Days with fixed times from the schedule (e.g. a pick-up) and exceptions with fixed times or hours stay fixed in all modes.
+- Fixed times from the schedule (e.g. a pick-up) and from exceptions never move. A day where only one end is fixed and the other comes
+  from the anchor is a fixed day with a fixed anchor; with an "around" (or "off") anchor only the anchor end moves when the month cannot be
+  balanced otherwise – on a surplus the arrival up to `coreStart` (or the departure down to `coreEnd`), on a shortage out to
+  `earliestArrival` / `latestDeparture`. Exceptions with fixed hours or both times stay fixed in all modes.
+- The planned stay covers the whole core time whenever the hours allow it (the break is deducted stepwise, so 5:30 h of work means
+  leaving at the end of the core time, not half an hour earlier).
 - **Temporary relaxation:** "Relax the anchor for this day" (around / off) in the day dialog and in bulk with **Relax the anchor in a range…**
   (today's and future work days where the anchor sets an end of the day; undoable in one step).
 - **Suggestion:** when the month cannot be balanced and relaxing the anchor would help, the Plan offers "The month cannot be balanced because
