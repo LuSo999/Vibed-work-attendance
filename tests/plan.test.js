@@ -912,19 +912,53 @@ test('kotva odchodu při soft: přebytek → odchod dřív, příchod v coreStar
   assert.equal(hard.summary.unbalanced - soft.summary.unbalanced, -10 * 30);
 });
 
-test('den s pevným vyzvedáváním zůstane pevný ve všech režimech', () => {
+test('pevný odchod z rozvrhu: s pevnou kotvou je den pevný, s uvolněnou se smí posunout jen příchod', () => {
   for (const anchorStrength of ['hard', 'soft', 'off']) {
     const p = plan({ ...MID, anchorStrength, schedule: { odd: { 1: '14:30' }, even: { 2: { arriveAt: '07:00', leaveAt: '15:00' } } } });
     const mon = day(p, '2027-02-15');                       // po lichého týdne 7: pevný odchod 14:30 (příchod z kotvy)
-    assert.equal(mon.kind, 'fixed', anchorStrength);
-    assert.equal(mon.arrival, '06:00');
-    assert.equal(mon.plannedLeave, '14:30');
-    assert.ok(!mon.relaxed && !mon.window);
+    assert.equal(mon.plannedLeave, '14:30', anchorStrength); // vyzvedávání zůstává pevné vždy
+    assert.ok(!mon.window);
+    if (anchorStrength === 'hard') {
+      assert.equal(mon.kind, 'fixed');
+      assert.equal(mon.arrival, '06:00');
+      assert.ok(!mon.relaxed);
+    } else {
+      assert.equal(mon.kind, 'regular', anchorStrength);
+      assert.equal(mon.looseAnchor, true);
+      assert.ok(mon.arrival >= '06:00' && mon.arrival <= '09:00', mon.arrival);
+    }
     const tue = day(p, '2027-02-23');                       // út sudého týdne 8: oba časy
     assert.equal(tue.kind, 'fixed');
     assert.equal(tue.arrival, '07:00');
     assert.equal(tue.plannedLeave, '15:00');
   }
+});
+
+test('kotva „kolem“ u dne s pevným odchodem: příchod se posune od preferovaného jen o potřebnou dobu', () => {
+  // listopad 2026: 20 pracovních dnů (17. 11. svátek); do 26. 11. odpracováno o 3:15 h víc než fond
+  const records = [];
+  for (let d = 2; d <= 26; d++) {
+    const date = `2026-11-${String(d).padStart(2, '0')}`;
+    const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+    if (wd === 0 || wd === 6 || date === '2026-11-17') continue;
+    records.push(work(date, '06:00', date === '2026-11-03' ? '17:45' : '14:30'));
+  }
+  records.push(work('2026-11-27', '08:00', null)); // dnes přišel v 8:00
+  const p = plan({
+    year: 2026, month: 11, today: '2026-11-27', records,
+    anchorMode: 'arrival', anchorTime: '06:20', anchorStrength: 'soft', coreStart: '09:00', coreEnd: '14:00',
+    earliestArrival: '06:00', latestDeparture: '19:00', schedule: { odd: { 1: '14:50' } },
+  });
+  const fri = day(p, '2026-11-27');
+  assert.equal(fri.plannedWorked, 5 * H + 30);
+  assert.equal(fri.plannedLeave, '14:00');                  // pobyt pokryje povinnou dobu (ne 13:30)
+  const mon = day(p, '2026-11-30');
+  assert.equal(mon.plannedLeave, '14:50');
+  assert.equal(mon.plannedWorked, 7 * H + 15);
+  assert.equal(mon.arrival, '07:05');                       // od 06:20 jen o 0:45
+  assert.equal(mon.relaxed, true);
+  assert.equal(p.summary.unbalanced, 0);
+  assert.equal(p.summary.deviation, 0);
 });
 
 test('výjimka dne přebije globální nastavení kotvy', () => {

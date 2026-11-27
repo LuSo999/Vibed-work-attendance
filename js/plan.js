@@ -721,6 +721,10 @@ export function buildMonthPlan({ year, month, today, settings, records, override
     day.clearedFixed = ends.cleared;
 
     const fixedWorked = ov?.workedHours != null && ov.workedHours !== '' ? hoursToMinutes(ov.workedHours) : null;
+    // Jeden konec je pevný (rozvrh/výjimka) a druhý doplnila kotva, která není pevná („kolem“/„vypnuto“):
+    // den není pevný – kotevní konec se smí posunout od preferovaného času, když měsíc jinak nevyjde.
+    const strength = RELAX_VALUES.includes(ov?.anchorStrength) ? ov.anchorStrength : s.anchorStrength;
+    const looseAnchor = Boolean(ends.anchored) && strength !== 'hard' && arr !== null && lv !== null;
 
     if (fixedWorked !== null) {
       // Výjimka s pevnými hodinami: posouvá se konec na opačné straně než kotva.
@@ -728,6 +732,22 @@ export function buildMonthPlan({ year, month, today, settings, records, override
       day.plannedWorked = fixedWorked;
       day.flex = arr !== null && (lv === null || s.anchorMode === 'arrival') ? 'leave' : 'arrival';
       day.fixedTime = day.flex === 'leave' ? arr : lv;
+    } else if (looseAnchor) {
+      // Posouvá se jen kotevní konec (druhý je pevný); výchozí délka dne odpovídá preferovanému času kotvy.
+      day.kind = 'regular';
+      day.looseAnchor = true;
+      day.anchorStrength = 'soft';
+      day.flex = ends.anchored === 'arrival' ? 'arrival' : 'leave';
+      day.fixedTime = day.flex === 'leave' ? arr : lv;
+      const flexStay = (bound) => Math.max(0, day.flex === 'arrival' ? lv - bound : bound - arr);
+      const base = Math.min(maxWorked, workedForStay(Math.max(0, lv - arr - absMin), dayRules));
+      day.base = base;
+      day.min = base; // 1. průchod nemá co posunout – druhý konec je pevný
+      day.max = base;
+      day.plannedWorked = base;
+      day.relaxMin = absMin > 0 ? 0 : Math.min(base, workedForStay(flexStay(day.flex === 'arrival' ? coreStart : coreEnd), dayRules));
+      day.relaxMax = Math.max(base, Math.min(maxWorked, workedForStay(flexStay(day.flex === 'arrival' ? Math.max(0, earliest) : latest), dayRules)));
+      day.bounds = { earliest: Math.max(0, earliest), latest, coreStart, coreEnd };
     } else if (arr !== null && lv !== null) {
       // Oba konce pevné. Částečná nepřítomnost proběhne uvnitř okna (před prací),
       // pracovní blok se o ni zkrátí – není-li zaznamenaný skutečný příchod.
@@ -794,7 +814,7 @@ export function buildMonthPlan({ year, month, today, settings, records, override
       for (const x of soft) {
         if (x.plannedWorked === x.pass1) continue;
         x.relaxed = true;
-        relaxEnds(x, sign);
+        if (!x.looseAnchor) relaxEnds(x, sign); // u volné kotvy se posouvá jen kotevní konec (níže)
       }
     }
   }
@@ -809,11 +829,17 @@ export function buildMonthPlan({ year, month, today, settings, records, override
       x.credited = x.plannedWorked + x.absence;
       continue;
     }
-    if (x.relaxed) {
+    if (x.relaxed && !x.looseAnchor) {
       x.plannedArrivalMin = x.relaxedArrival;
       x.plannedLeaveMin = x.relaxedLeave;
     } else if (x.kind === 'regular' || x.kind === 'override') {
-      const stay = stayForWorked(x.plannedWorked, x.rules);
+      let stay = stayForWorked(x.plannedWorked, x.rules);
+      // Přestávka se odečítá skokově (např. 5:30 h práce = 5:30 i 6:00 h pobytu): když hodiny na celou
+      // povinnou dobu stačí, pobyt ji pokryje, aby plán neposílal domů před jejím koncem.
+      const coreNeed = x.flex === 'leave' ? coreEnd - x.fixedTime : x.fixedTime - coreStart;
+      if (x.kind === 'regular' && !x.absence && coreNeed > stay && workedForStay(coreNeed, x.rules) <= x.plannedWorked) {
+        stay = stayCovering(x.plannedWorked, x.rules, coreNeed);
+      }
       x.plannedArrivalMin = x.flex === 'leave' ? x.fixedTime : x.fixedTime - stay;
       x.plannedLeaveMin = x.flex === 'leave' ? x.fixedTime + stay : x.fixedTime;
     }
