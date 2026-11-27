@@ -19,7 +19,8 @@ HTML + Vanilla JS (ES moduly), Firebase (Authentication + Firestore), TailwindCS
   Fond i přestávku si každý uživatel může změnit v nastavení.
 - **Typy dnů:** Pracovní, Dovolená, Nemoc, Lékař (započtou 8 h, netvoří přesčas) a Náhradní volno (započte 8 h a odečte 8 h z banky).
 - **Banka přesčasů:** součet denních přesčasů (mohou být i záporné) minus čerpání. Výběr náhradního volna po hodinách, nad zůstatek nelze vybrat.
-- **Měsíční přehled:** fond (pracovní dny × 8 h, bez víkendů a **státních svátků ČR**), odpracováno, přesčas, čerpání a úprava jednotlivých dnů.
+- **Měsíc** (skutečnost i plán na jedné stránce): fond (pracovní dny × 8 h, bez víkendů a **státních svátků ČR**), odpracováno, přesčas, předpoklad a úprava jednotlivých dnů.
+- **Dovolená / nemoc od–do:** celé dny nepřítomnosti v rozsahu jedním zápisem (víkendy a svátky se přeskočí, ručně zapsaná docházka zůstane, jde vrátit).
 - Práce o víkendu nebo ve svátek má fond 0 h, celá odpracovaná doba je tedy přesčas.
 - **Plán docházky:** pevné odchody pro lichý a sudý týden. Ostatní dny se dopočítají tak, aby měsíc vyšel přesně do fondu (viz níže).
 - **Částečná nepřítomnost** (např. 6 h práce + 2 h lékař) a **doplnění docházky** jedním klepnutím.
@@ -42,7 +43,8 @@ js/calc.js            čisté výpočty (pravidla v konstantě RULES, konfigurac
 js/plan.js            čisté výpočty plánu měsíce (ISO týden, parita, rozložení deficitu)
 js/i18n.js            překlady: t(), setLanguage(), formáty dat a čísel přes Intl
 js/i18n/cs.js, en.js  slovníky (klíč → text)
-js/plan-view.js       UI záložky Plán
+js/plan-view.js       UI záložky Měsíc (plán + skutečnost)
+js/motion.js          animace a zpětná vazba UI
 js/onboarding.js      úvodní průvodce nastavením
 js/csv.js             export CSV
 js/app.js             UI a logika obrazovek
@@ -142,7 +144,7 @@ Soubor `.nojekyll` zajistí, že GitHub Pages servíruje soubory tak, jak jsou.
 > **Aktualizace verze:** service worker načítá vlastní soubory „network-first“, takže online uživatelé vždy dostanou aktuální verzi.
 > Pokud změníte seznam souborů aplikace, upravte pole `SHELL` (a případně `VERSION`) v `sw.js`.
 
-## Plánování docházky (záložka Plán)
+## Plánování docházky (záložka Měsíc)
 
 Plán se nikam neukládá. Pokaždé se znovu spočítá z nastavení, výjimek a skutečné docházky. Banka přesčasů do něj nevstupuje,
 každý měsíc se vyrovnává na nulu samostatně.
@@ -198,7 +200,7 @@ Uložit ho ale jde, je to jen upozornění.
 7. Parita se určuje podle ISO týdne každého dne zvlášť, i když týden přesahuje hranici měsíců.
 
 **Nastavení plánu** (rozvrh lichého a sudého týdne, kotva, pevná doba, hranice, fond, přestávka, státní svátky a jazyk) je v panelu
-za ozubeným kolečkem **⚙ Nastavení** na stránce Plán – na počítači jako modální okno, na mobilu jako spodní list. Panel má záložky
+za ozubeným kolečkem **⚙ Nastavení** na stránce Měsíc – na počítači jako modální okno, na mobilu jako spodní list. Panel má záložky
 **Rozvrh** a **Pravidla** (ovladatelné i šipkami). Změny fondu, přestávky a svátků procházejí dialogem dopadu (viz Ochrana historie).
 
 **Souhrn:** na mobilu jsou vidět Předpoklad, Odchylka a Průměr, ostatní (Fond, Odpracováno, Plán zbývá) po klepnutí na „Další údaje“.
@@ -224,11 +226,12 @@ za ozubeným kolečkem **⚙ Nastavení** na stránce Plán – na počítači j
   běžné dny (vratné jedním krokem), **Ponechat** hlášku pro daný měsíc skryje do obnovení stránky (nic se neukládá). Pokud uvolnění nepomůže
   (zbývají jen pevné dny nebo ani posun kotvy měsíc nevyrovná), hláška to řekne.
 
-**Tabulka plánu:** sloupce Příchod, Odchod, Plán (h) a Skutečnost (h). U proběhlých dnů jsou časy skutečné,
-u budoucích plánované (kurzívou, tlumeně). Týdny odděluje výrazná hlavička (číslo týdne, lichý/sudý, rozsah dat) a řádky mají jemně
-odlišný odstín pro lichý (teplý) a sudý (studený) týden; parita je vždy i napsaná (odznak L/S), nestojí jen na barvě. Víkendy zůstávají
-vidět, ale jsou potlačené. Dnešek je zvýrazněný (rámeček a štítek „dnes“) a po otevření stránky Plán se posune do výřezu.
-Stav dne (plánováno, pevný den, výjimka, chybí záznam…) ukazují štítky ve sloupci Typ.
+**Seznam dnů:** u každého dne časy příchodu a odchodu (skutečné normálně, plánované kurzívou), sloupec Plán (h) a sloupec
+Skutečnost (h) se změnou banky – zeleně +, když den přidal nad fond, červeně −, když z něj ubral. Týdny odděluje hlavička
+(číslo týdne, lichý/sudý, rozsah dat); parita je vždy i napsaná (odznak L/S), nestojí jen na barvě. Dnešek je zvýrazněný a po
+otevření stránky Měsíc se posune do výřezu. Měsíc se přepíná šipkami nebo tahem do strany. Méně používané akce (export,
+hromadné úpravy, vysvětlivky) jsou v nabídce „⋯“.
+Stav dne (plánováno, pevný den, výjimka, chybí záznam…) ukazují štítky pod časy.
 
 **Výjimky dnů:** klepnutím na dnešní nebo budoucí den v plánu nastavíte nepřítomnost (celý den nebo hodiny), pevný příchod či odchod,
 pevné hodiny práce, poznámku k plánu, nebo **zrušíte pevný čas z rozvrhu** pro ten den (zvlášť příchod a odchod). Proběhlé dny
@@ -294,7 +297,7 @@ Kroky (Zpět / Další / Přeskočit, ukazatel kroků, ovládání klávesnicí,
 4. Dny s pevným odchodem v lichém a sudém týdnu.
 5. Indikátor lichého/sudého týdne a jeho prohození.
 6. Jak zapisovat příchod/odchod a zkratky na Androidu.
-7. Hotovo s odkazem na Plán.
+7. Hotovo s odkazem na Měsíc.
 
 U kroků s nastavením je živá ukázka plánu spočítaná funkcemi z `plan.js` (`samplePlan`) na vzorovém měsíci únor 2027 bez docházky.
 Nastavení se uloží až tlačítkem Hotovo; Přeskočit jen uloží `onboardingDone`. Má-li uživatel už docházku, změna fondu nebo přestávky
@@ -339,7 +342,7 @@ Zkratky se načtou z `manifest.json` při instalaci; po změně manifestu je ně
   přepínat podle jazyka uživatele bez build kroku nebo serveru. Uvnitř aplikace se vše přepne.
 - **České státní svátky** (`czHolidays`, výchozí zapnuto): po vypnutí se svátky počítají jako běžné pracovní dny (fond, plán, přesčasy).
   Při každé změně jazyka se aplikace zeptá „Vypnout české státní svátky?“ (pokud jsou zapnuté), jednorázově také po prvním přihlášení
-  uživatele, který nepoužívá češtinu. Volba je i v nastavení (Plán → ⚙ Nastavení → Pravidla → Aplikace).
+  uživatele, který nepoužívá češtinu. Volba je i v nastavení (Měsíc → ⚙ Nastavení → Pravidla → Aplikace).
 - Změna svátků platí vždy **zpětně** pro všechna data, proto se před uložením ukáže dopad na banku a počet dotčených uzavřených dnů.
 - Export CSV má hlavičky podle jazyka, oddělovač středník, UTF-8 s BOM a desetinnou čárku (čeština) nebo tečku (angličtina).
 
@@ -377,7 +380,7 @@ Bez potvrzení se změna neuloží. Přehled platnosti pravidel je v nastavení 
 ## Úprava pravidel
 
 Výchozí interval a délka přestávky i výchozí denní fond jsou na jednom místě, v konstantě `RULES` v [`js/calc.js`](js/calc.js).
-Každý uživatel si je může přepsat v **Plán → ⚙ Nastavení → Pravidla** – s datem platnosti (viz Ochrana historie).
+Každý uživatel si je může přepsat v **Měsíc → ⚙ Nastavení → Pravidla** – s datem platnosti (viz Ochrana historie).
 Státní svátky ČR (včetně pohyblivého Velkého pátku a Velikonočního pondělí) počítá funkce `czechHolidays`; jejich názvy jsou
 klíče slovníku (`holiday.*`). Zapnutí a vypnutí řídí `configureHolidays({ enabled })`.
 

@@ -1039,3 +1039,17 @@ test('rozsah: stejný celodenní typ se nezapisuje znovu, chyby rozsahu', () => 
   assert.equal(absenceRange({ from: '2027-01-01', to: '2027-12-31', type: 'sick', records: [] }).error.key, 'range.error.tooLong');
   assert.ok(RANGE_MAX_DAYS >= 31);
 });
+
+test('rozsah: ručně zapsaná docházka zůstane, doplněný den a jiná nepřítomnost se přepíšou', () => {
+  const records = [
+    { date: '2027-02-08', type: 'work', arrival: '07:00', departure: '15:30', filled: false },
+    { date: '2027-02-09', type: 'work', arrival: '07:00', departure: '15:30', filled: true },
+    { date: '2027-02-10', type: 'vacation', note: 'hory' },
+    { date: '2027-02-11', type: 'doctor', absenceHours: 2, arrival: '09:00', departure: '15:30' },
+  ];
+  const r = absenceRange({ from: '2027-02-08', to: '2027-02-12', type: 'sick', records });
+  assert.deepEqual(r.kept, ['2027-02-08', '2027-02-11']);
+  assert.deepEqual(r.ops.map((o) => o.date), ['2027-02-09', '2027-02-10', '2027-02-12']);
+  assert.equal(r.ops[1].after.note, 'hory');
+  assert.equal(r.ops[1].before.type, 'vacation');
+});

@@ -19,7 +19,8 @@ HTML + vanilla JS (ES modules), Firebase (Authentication + Firestore), TailwindC
   Every user can change the daily hours and the break in the settings.
 - **Day types:** Work, Vacation, Sick leave, Doctor (credit 8 h, no overtime) and Time off in lieu (credits 8 h and takes 8 h from the bank).
 - **Overtime bank:** sum of daily overtime (may be negative) minus withdrawals. Time off can be withdrawn by the hour, never above the balance.
-- **Monthly overview:** required hours (work days × 8 h, without weekends and **Czech public holidays**), worked time, overtime, usage and editing of single days.
+- **Month** (actual and plan on one page): required hours (work days × 8 h, without weekends and **Czech public holidays**), worked time, overtime, projection and editing of single days.
+- **Vacation / sick leave from–to:** whole days of absence in a range in one step (weekends and holidays are skipped, manually recorded attendance is kept, can be undone).
 - Work on a weekend or a holiday has 0 required hours, so all worked time is overtime.
 - **Attendance plan:** fixed departures for odd and even weeks. Other days are computed so that the month meets the required hours exactly (see below).
 - **Partial absence** (e.g. 6 h work + 2 h doctor) and **fill in attendance** with one tap.
@@ -42,7 +43,8 @@ js/calc.js            pure calculations (rules in the RULES constant, holiday co
 js/plan.js            pure monthly plan calculations (ISO week, parity, deficit distribution)
 js/i18n.js            translations: t(), setLanguage(), date and number formats via Intl
 js/i18n/cs.js, en.js  dictionaries (key → text)
-js/plan-view.js       UI of the Plan tab
+js/plan-view.js       UI of the Month tab (plan + actual)
+js/motion.js          UI motion and feedback
 js/onboarding.js      setup wizard
 js/csv.js             CSV export
 js/app.js             UI and screen logic
@@ -142,7 +144,7 @@ The `.nojekyll` file makes GitHub Pages serve the files as they are.
 > **Updating the version:** the service worker loads the app's own files "network-first", so online users always get the current version.
 > If you change the list of app files, update the `SHELL` array (and possibly `VERSION`) in `sw.js`.
 
-## Attendance planning (Plan tab)
+## Attendance planning (Month tab)
 
 The plan is never stored. It is always recomputed from the settings, the exceptions and the actual attendance. The overtime bank does not
 enter it, every month is balanced to zero on its own.
@@ -198,7 +200,7 @@ It can still be saved, it is only a warning.
 7. Parity is determined by the ISO week of each day separately, even when the week crosses a month boundary.
 
 **Plan settings** (odd and even week schedule, anchor, core time, bounds, daily hours, break, public holidays and language) are in the
-panel behind the gear **⚙ Settings** on the Plan page – a modal window on desktop, a bottom sheet on mobile. The panel has the tabs
+panel behind the gear **⚙ Settings** on the Month page – a modal window on desktop, a bottom sheet on mobile. The panel has the tabs
 **Schedule** and **Rules** (also operable with the arrow keys). Changes of daily hours, break and holidays go through the impact dialog (see History protection).
 
 **Summary:** on mobile Projected, Deviation and Average are visible, the rest (Required, Worked, Plan remaining) after tapping "More figures".
@@ -225,11 +227,12 @@ panel behind the gear **⚙ Settings** on the Plan page – a modal window on de
   the page is reloaded (nothing is stored). If relaxing does not help (only fixed days remain or even moving the anchor does not balance the
   month), the notice says so.
 
-**Plan table:** columns Arrival, Departure, Plan (h) and Actual (h). Past days show actual times,
-future days planned ones (italic, muted). Weeks are separated by a prominent header (week number, odd/even, date range) and rows have a
-subtly different tint for odd (warm) and even (cool) weeks; the parity is always written as well (O/E badge), it does not rely on colour only.
-Weekends stay visible but muted. Today is highlighted (outline and a "today" tag) and scrolled into view when the Plan page opens.
-The state of a day (planned, fixed day, exception, missing record…) is shown by tags in the Type column.
+**Day list:** each day shows arrival and departure (actual in regular type, planned in italics), the Plan (h) column and the
+Actual (h) column with the bank change – green + when the day added over the required hours, red − when it took from them. Weeks are
+separated by a header (week number, odd/even, date range); parity is always also written (O/E badge), never colour only. Today is
+highlighted and scrolled into view when the Month page opens. Change the month with the arrows or by swiping sideways. Less used
+actions (export, bulk changes, legend) are in the "⋯" menu.
+The state of a day (planned, fixed day, exception, missing record…) is shown by tags under the times.
 
 **Day exceptions:** tap today or a future day in the plan to set an absence (whole day or hours), a fixed arrival or departure,
 fixed working hours, a plan note, or to **clear a fixed time from the schedule** for that day (arrival and departure separately). Past days
@@ -297,7 +300,7 @@ Steps (Back / Next / Skip, step indicator, keyboard operable, Escape = skip):
 4. Days with a fixed departure in odd and even weeks.
 5. The odd/even week indicator and swapping it.
 6. How to record arrival/departure and the shortcuts on Android.
-7. Done, with a link to the Plan.
+7. Done, with a link to the Month.
 
 Steps with settings show a live plan preview computed by `plan.js` (`samplePlan`) on the sample month February 2027 without attendance.
 The settings are saved only with Done; Skip only stores `onboardingDone`. If the user already has attendance, a change of daily hours or
@@ -342,7 +345,7 @@ Shortcuts are read from `manifest.json` at install time; after a manifest change
   be switched per user language without a build step or a server. Everything inside the app switches.
 - **Czech public holidays** (`czHolidays`, on by default): when turned off, holidays count as regular work days (required hours, plan, overtime).
   On every language change the app asks "Turn off Czech public holidays?" (if they are on), and once after the first sign-in
-  of a user who does not use Czech. The option is also in the settings (Plan → ⚙ Settings → Rules → App).
+  of a user who does not use Czech. The option is also in the settings (Month → ⚙ Settings → Rules → App).
 - A holiday change always applies **retroactively** to all dates, so the impact on the bank and the number of affected closed days is shown before saving.
 - The CSV export has headers in the current language, a semicolon separator, UTF-8 with BOM and a decimal comma (Czech) or point (English).
 
@@ -380,7 +383,7 @@ Without confirmation the change is not saved. An overview of rule validity is in
 ## Changing the rules
 
 The default break interval and length and the default daily hours are in one place, the `RULES` constant in [`js/calc.js`](js/calc.js).
-Every user can override them in **Plan → ⚙ Settings → Rules** – with a validity date (see History protection).
+Every user can override them in **Month → ⚙ Settings → Rules** – with a validity date (see History protection).
 Czech public holidays (including the movable Good Friday and Easter Monday) are computed by `czechHolidays`; their names are
 dictionary keys (`holiday.*`). Turning them on and off is controlled by `configureHolidays({ enabled })`.
 
