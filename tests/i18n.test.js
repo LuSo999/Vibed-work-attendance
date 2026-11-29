@@ -42,7 +42,7 @@ test('množná čísla mají všechny tvary jazyka', () => {
 });
 
 /** Klíče použité v kódu a HTML (řetězce ve tvaru jmenný-prostor.klíč). */
-const NAMESPACES = 'range|anchorStrength|bulkRelax|relax|app|brand|common|lang|theme|nav|menu|help|onboarding|view|zero|progress|sync|setup|auth|type|parity|anchor|holiday|holidays|field|time|error|break|bank|entry|today|month|day|fill|week|schedule|settings|plan|summary|table|legend|tag|ov|bulk|rules|impact|csv|toast';
+const NAMESPACES = 'ai|range|anchorStrength|bulkRelax|relax|app|brand|common|lang|theme|nav|menu|help|onboarding|view|zero|progress|sync|setup|auth|type|parity|anchor|holiday|holidays|field|time|error|break|bank|entry|today|month|day|fill|week|schedule|settings|plan|summary|table|legend|tag|ov|bulk|rules|impact|csv|toast';
 const KEY_RE = new RegExp(`['"\`]((?:${NAMESPACES})\\.[A-Za-z0-9_.-]+?)['"\`]`, 'g');
 
 test('každý klíč použitý v kódu existuje ve slovnících', () => {
@@ -67,6 +67,7 @@ test('každý klíč použitý v kódu existuje ve slovnících', () => {
   for (const k of ['kindergarten', 'commute', 'regular']) used.add(`onboarding.example.${k}.title`).add(`onboarding.example.${k}.text`);
   for (const k of ['buttons', 'more', 'undo', 'today', 'shortcuts', 'offline']) used.add(`onboarding.record.${k}.title`).add(`onboarding.record.${k}.text`);
   for (const k of ['hard', 'soft', 'off']) used.add(`anchorStrength.${k}`).add(`anchorStrength.hint.${k}`);
+  for (const k of ['new', 'same', 'conflict', 'invalid']) used.add(`ai.status.${k}`);
   const missing = [...used].filter((k) => /^[a-z]+\.[\w.-]+$/.test(k) && !(k in cs)).sort();
   assert.deepEqual(missing, []);
 });

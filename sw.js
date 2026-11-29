@@ -2,7 +2,8 @@
 // - vlastní soubory: network-first (online vždy aktuální verze, offline z cache)
 // - CDN (Tailwind, Firebase SDK – pevné verze v URL): cache-first
 // - Firestore / Auth API: neřeší se, offline data obsluhuje Firestore SDK samo
-const VERSION = 'v20';
+// - API poskytovatelů AI (import z obrázku): neřeší se, jdou vždy přímo na síť
+const VERSION = 'v21';
 const CACHE = `dochazka-${VERSION}`;
 
 const SHELL = [
@@ -10,6 +11,10 @@ const SHELL = [
   './index.html',
   './manifest.json',
   './js/app.js',
+  './js/ai-diff.js',
+  './js/ai-images.js',
+  './js/ai-import.js',
+  './js/ai-providers.js',
   './js/auth.js',
   './js/calc.js',
   './js/csv.js',

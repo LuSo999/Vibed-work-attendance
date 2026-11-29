@@ -21,6 +21,7 @@ HTML + vanilla JS (ES modules), Firebase (Authentication + Firestore), TailwindC
 - **Overtime bank:** sum of daily overtime (may be negative) minus withdrawals. Time off can be withdrawn by the hour, never above the balance.
 - **Month** (actual and plan on one page): required hours (work days × 8 h, without weekends and **Czech public holidays**), worked time, overtime, projection and editing of single days.
 - **Vacation / sick leave from–to:** whole days of absence in a range in one step (weekends and holidays are skipped, manually recorded attendance is kept, can be undone).
+- **Attendance from an image (AI):** take a photo or upload screenshots (several at once), optionally mark the area to read on each image, pick Claude, ChatGPT or Gemini and a model available under your API key. The result is a preview for approval: new days, days identical to the table, **conflicts** with what is already recorded (with the stored value shown) and invalid rows. Values can be fixed before saving, saving can be undone. Images are sent only to the chosen provider and are not stored; API keys are stored with the account in Firestore.
 - Work on a weekend or a holiday has 0 required hours, so all worked time is overtime.
 - **Attendance plan:** fixed departures for odd and even weeks. Other days are computed so that the month meets the required hours exactly (see below).
 - **Partial absence** (e.g. 6 h work + 2 h doctor) and **fill in attendance** with one tap.
@@ -47,6 +48,10 @@ js/plan-view.js       UI of the Month tab (plan + actual)
 js/motion.js          UI motion and feedback
 js/onboarding.js      setup wizard
 js/csv.js             CSV export
+js/ai-diff.js         AI import: normalising the answer, comparison with the table (pure functions)
+js/ai-providers.js    AI import: Claude / ChatGPT / Gemini adapters (models, request, answer)
+js/ai-images.js       AI import: EXIF orientation, selection, downscaling to JPEG
+js/ai-import.js       AI import: dialog UI (loaded on demand)
 js/app.js             UI and screen logic
 js/auth.js, js/store.js, js/firebase.js, js/theme.js, js/ui.js
 tests/                unit tests (Node and browser)
@@ -59,6 +64,7 @@ Data in Firestore:
 - `users/{uid}/overtimeBank/{id}` → `{ date, minutes, note, createdAt }` (bank withdrawals)
 - `users/{uid}/settings/plan` → plan settings (see below)
 - `users/{uid}/settings/app` → `{ language: 'cs' | 'en', czHolidays: true | false, onboardingDone }` (app settings)
+- `users/{uid}/settings/ai` → `{ keys: { anthropic, openai, gemini }, provider, models: { provider: modelId } }` (AI import; keys are readable by the user and the Firebase project admin)
 - `users/{uid}/planOverrides/{YYYY-MM-DD}` → `{ absenceType, absenceHours, arriveAt, leaveAt, workedHours, clearFixed, anchorStrength, note }` (day exceptions;
   `clearFixed` = `'arrival' | 'leave' | 'both'`, `anchorStrength` = `'soft' | 'off'` (anchor relaxed for the day), `note` max. 200 characters – separate from the attendance note)
 

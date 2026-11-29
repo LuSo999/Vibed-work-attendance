@@ -346,6 +346,10 @@
                 <svg class="h-5 w-5 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4M8 14.5h8"/></svg>
                 <span data-i18n="range.open"></span>
               </button>
+              <button data-open-ai type="button" class="btn-soft w-full justify-start">
+                <svg class="h-5 w-5 text-violet-600 dark:text-violet-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.2-1.8h5.2L15.8 6h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>
+                <span data-i18n="ai.open"></span>
+              </button>
               <div class="flex flex-wrap items-end gap-3">
                 <label class="block min-w-[9rem] flex-1">
                   <span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="entry.otherDate"></span>
@@ -394,6 +398,10 @@
           <button data-open-range type="button" class="btn-soft flex-1 sm:flex-none">
             <svg class="h-5 w-5 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path stroke-linecap="round" d="M3.5 10h17M8 3v4M16 3v4M8 14.5h8"/></svg>
             <span data-i18n="range.open"></span>
+          </button>
+          <button data-open-ai type="button" class="btn-soft flex-1 sm:flex-none">
+            <svg class="h-5 w-5 text-violet-600 dark:text-violet-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.2-1.8h5.2L15.8 6h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>
+            <span data-i18n="ai.open"></span>
           </button>
           <button id="btn-bulk-fill" type="button" class="btn relative flex-1 bg-teal-600 text-white hover:bg-teal-500 sm:flex-none" hidden></button>
           <div class="relative ml-auto">
@@ -848,6 +856,104 @@
         <button id="range-ok" value="ok" class="btn-primary" data-i18n="range.save"></button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ===== Docházka z obrázku (AI) ===== -->
+  <dialog id="dlg-ai" class="sheet w-full max-w-2xl rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:ai.title">
+    <div class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 pb-3 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <span class="sheet-grip" data-sheet-grip aria-hidden="true"></span>
+      <div class="flex items-center gap-3">
+        <h2 class="flex-1 text-lg font-bold" data-i18n="ai.title"></h2>
+        <button id="ai-close" type="button" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n-attr="aria-label:common.close">✕</button>
+      </div>
+    </div>
+
+    <div id="ai-main" class="space-y-4 p-4 sm:p-5">
+      <section class="card p-4">
+        <h3 class="eyebrow" data-i18n="ai.stepImages"></h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400" data-i18n="ai.imagesHint"></p>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button id="ai-btn-camera" type="button" class="btn-soft"><span aria-hidden="true">📷</span><span data-i18n="ai.takePhoto"></span></button>
+          <button id="ai-btn-files" type="button" class="btn-soft"><span aria-hidden="true">🖼</span><span data-i18n="ai.upload"></span></button>
+        </div>
+        <input id="ai-input-camera" type="file" accept="image/*" capture="environment" class="hidden">
+        <input id="ai-input-files" type="file" accept="image/*" multiple class="hidden">
+        <p id="ai-thumbs-empty" class="mt-3 rounded-2xl border-2 border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400" data-i18n="ai.noImages"></p>
+        <ul id="ai-thumbs" class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3"></ul>
+      </section>
+
+      <section class="card p-4">
+        <h3 class="eyebrow" data-i18n="ai.stepModel"></h3>
+        <div class="mt-2 grid gap-3 sm:grid-cols-[10rem_1fr]">
+          <label class="block"><span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="ai.provider"></span>
+            <select id="ai-provider" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></select></label>
+          <label class="block"><span class="text-sm font-medium text-slate-600 dark:text-slate-400" data-i18n="ai.model"></span>
+            <span class="mt-1 flex gap-2">
+              <select id="ai-model" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></select>
+              <button id="ai-models-reload" type="button" class="btn-icon btn-soft" data-i18n-attr="aria-label:ai.reloadModels;title:ai.reloadModels">⟳</button>
+            </span></label>
+        </div>
+        <p id="ai-model-error" class="mt-2 text-sm text-red-600 dark:text-red-400" hidden></p>
+        <details id="ai-keys" class="mt-3">
+          <summary class="flex min-h-11 cursor-pointer select-none items-center text-sm font-semibold text-indigo-600 dark:text-indigo-400" data-i18n="ai.keys"></summary>
+          <form id="form-ai-keys" class="mt-1 space-y-3" novalidate>
+            <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="ai.keysHint"></p>
+              <label class="block"><span class="flex items-center justify-between text-sm font-medium text-slate-600 dark:text-slate-400"><span>Claude (Anthropic)</span><a data-ai-key-link="anthropic" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400" data-i18n="ai.getKey"></a></span>
+                <input name="anthropic" type="password" autocomplete="off" spellcheck="false" class="mt-1 w-full font-mono text-sm rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></label>
+              <label class="block"><span class="flex items-center justify-between text-sm font-medium text-slate-600 dark:text-slate-400"><span>ChatGPT (OpenAI)</span><a data-ai-key-link="openai" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400" data-i18n="ai.getKey"></a></span>
+                <input name="openai" type="password" autocomplete="off" spellcheck="false" class="mt-1 w-full font-mono text-sm rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></label>
+              <label class="block"><span class="flex items-center justify-between text-sm font-medium text-slate-600 dark:text-slate-400"><span>Gemini (Google)</span><a data-ai-key-link="gemini" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400" data-i18n="ai.getKey"></a></span>
+                <input name="gemini" type="password" autocomplete="off" spellcheck="false" class="mt-1 w-full font-mono text-sm rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"></label>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-2 text-sm"><input id="ai-keys-toggle" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 dark:border-slate-600"><span data-i18n="ai.showKeys"></span></label>
+              <button type="submit" class="btn-primary" data-i18n="ai.saveKeys"></button>
+            </div>
+          </form>
+        </details>
+      </section>
+
+      <div class="space-y-2">
+        <button id="ai-run" type="button" class="btn-primary w-full" data-i18n="ai.run" disabled></button>
+        <p class="text-center text-xs text-slate-500 dark:text-slate-400" data-i18n="ai.privacy"></p>
+        <div id="ai-status" class="flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-300" role="status" hidden>
+          <span class="h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" aria-hidden="true"></span>
+          <span id="ai-status-text"></span>
+        </div>
+        <p id="ai-error" class="rounded-2xl bg-red-50 px-3.5 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300" role="alert" hidden></p>
+      </div>
+
+      <section id="ai-preview" class="space-y-3" hidden>
+        <div>
+          <h3 class="eyebrow" data-i18n="ai.stepPreview"></h3>
+          <p id="ai-summary" class="mt-1 text-sm font-medium"></p>
+        </div>
+        <ul id="ai-warnings" class="list-disc space-y-1 rounded-2xl bg-amber-50 py-3 pl-8 pr-4 text-sm text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900" hidden></ul>
+        <div id="ai-rows-card" class="card overflow-hidden">
+          <ul id="ai-rows" class="divide-y divide-slate-100 dark:divide-slate-800"></ul>
+        </div>
+        <div class="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:px-5 dark:border-slate-800 dark:bg-slate-950/95">
+          <button id="ai-save" type="button" class="btn-primary" disabled></button>
+        </div>
+      </section>
+    </div>
+
+    <div id="ai-crop" class="space-y-3 p-4 sm:p-5" hidden>
+      <p class="text-sm text-slate-600 dark:text-slate-300" data-i18n="ai.cropHint"></p>
+      <div id="ai-crop-stage" class="relative mx-auto w-fit touch-none select-none">
+        <img id="ai-crop-img" alt="" class="block max-h-[60vh] max-w-full" draggable="false">
+        <div id="ai-crop-box" class="absolute cursor-move rounded-sm border-2 border-indigo-500 shadow-[0_0_0_9999px_rgb(15_23_42/.55)]">
+          <span data-crop-handle="nw" class="absolute -left-2.5 -top-2.5 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-indigo-600"></span>
+          <span data-crop-handle="ne" class="absolute -right-2.5 -top-2.5 h-5 w-5 cursor-nesw-resize rounded-full border-2 border-white bg-indigo-600"></span>
+          <span data-crop-handle="sw" class="absolute -bottom-2.5 -left-2.5 h-5 w-5 cursor-nesw-resize rounded-full border-2 border-white bg-indigo-600"></span>
+          <span data-crop-handle="se" class="absolute -bottom-2.5 -right-2.5 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-indigo-600"></span>
+        </div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button id="ai-crop-reset" type="button" class="btn-ghost mr-auto" data-i18n="ai.wholeImage"></button>
+        <button id="ai-crop-cancel" type="button" class="btn-soft" data-i18n="common.cancel"></button>
+        <button id="ai-crop-done" type="button" class="btn-primary" data-i18n="ai.cropDone"></button>
+      </div>
+    </div>
   </dialog>
 
   <!-- ===== Legenda štítků měsíce ===== -->

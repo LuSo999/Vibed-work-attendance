@@ -21,6 +21,7 @@ HTML + Vanilla JS (ES moduly), Firebase (Authentication + Firestore), TailwindCS
 - **Banka přesčasů:** součet denních přesčasů (mohou být i záporné) minus čerpání. Výběr náhradního volna po hodinách, nad zůstatek nelze vybrat.
 - **Měsíc** (skutečnost i plán na jedné stránce): fond (pracovní dny × 8 h, bez víkendů a **státních svátků ČR**), odpracováno, přesčas, předpoklad a úprava jednotlivých dnů.
 - **Dovolená / nemoc od–do:** celé dny nepřítomnosti v rozsahu jedním zápisem (víkendy a svátky se přeskočí, ručně zapsaná docházka zůstane, jde vrátit).
+- **Docházka z obrázku (AI):** vyfotit nebo nahrát screenshoty (i více najednou), u každého obrázku volitelně označit oblast ke čtení, vybrat Claude, ChatGPT nebo Gemini a model dostupný pod vaším API klíčem. Výsledkem je náhled ke schválení: nové dny, dny shodné s tabulkou, **konflikty** s tím, co už je zapsané (s uloženou hodnotou), a chybné řádky. Hodnoty jde před uložením opravit, uložení jde vrátit. Obrázky jdou jen vybranému poskytovateli a nikam se neukládají; API klíče jsou uložené u účtu ve Firestore.
 - Práce o víkendu nebo ve svátek má fond 0 h, celá odpracovaná doba je tedy přesčas.
 - **Plán docházky:** pevné odchody pro lichý a sudý týden. Ostatní dny se dopočítají tak, aby měsíc vyšel přesně do fondu (viz níže).
 - **Částečná nepřítomnost** (např. 6 h práce + 2 h lékař) a **doplnění docházky** jedním klepnutím.
@@ -47,6 +48,10 @@ js/plan-view.js       UI záložky Měsíc (plán + skutečnost)
 js/motion.js          animace a zpětná vazba UI
 js/onboarding.js      úvodní průvodce nastavením
 js/csv.js             export CSV
+js/ai-diff.js         AI import: normalizace odpovědi, porovnání s tabulkou (čisté funkce)
+js/ai-providers.js    AI import: adaptéry Claude / ChatGPT / Gemini (modely, požadavek, odpověď)
+js/ai-images.js       AI import: orientace z EXIF, výřez, zmenšení na JPEG
+js/ai-import.js       AI import: UI dialogu (načítá se až na vyžádání)
 js/app.js             UI a logika obrazovek
 js/auth.js, js/store.js, js/firebase.js, js/theme.js, js/ui.js
 tests/                unit testy (Node i prohlížeč)
@@ -59,6 +64,7 @@ Data ve Firestore:
 - `users/{uid}/overtimeBank/{id}` → `{ date, minutes, note, createdAt }` (výběry z banky)
 - `users/{uid}/settings/plan` → nastavení plánu (viz níže)
 - `users/{uid}/settings/app` → `{ language: 'cs' | 'en', czHolidays: true | false, onboardingDone }` (nastavení aplikace)
+- `users/{uid}/settings/ai` → `{ keys: { anthropic, openai, gemini }, provider, models: { provider: modelId } }` (AI import; klíče vidí uživatel a správce Firebase projektu)
 - `users/{uid}/planOverrides/{YYYY-MM-DD}` → `{ absenceType, absenceHours, arriveAt, leaveAt, workedHours, clearFixed, anchorStrength, note }` (výjimky dnů;
   `clearFixed` = `'arrival' | 'leave' | 'both'`, `anchorStrength` = `'soft' | 'off'` (uvolnění kotvy pro den), `note` max. 200 znaků – oddělená od poznámky v docházce)
 

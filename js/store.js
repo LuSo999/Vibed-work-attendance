@@ -4,8 +4,9 @@
 //   users/{uid}/settings/plan            – nastavení plánu docházky
 //   users/{uid}/settings/app             – nastavení aplikace {language, czHolidays, onboardingDone}
 //   users/{uid}/planOverrides/{YYYY-MM-DD} – výjimky dnů pro plán
+//   users/{uid}/settings/ai              – API klíče a volba modelu pro import z obrázku
 import {
-  collection, doc, onSnapshot, setDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocsFromServer, query, limit,
+  collection, doc, onSnapshot, setDoc, deleteDoc, addDoc, serverTimestamp, writeBatch, getDocsFromServer, query, limit, getDoc,
 } from 'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
 import { db } from './firebase.js';
 
@@ -14,6 +15,7 @@ const bankCol = (uid) => collection(db, 'users', uid, 'overtimeBank');
 const overridesCol = (uid) => collection(db, 'users', uid, 'planOverrides');
 const settingsDoc = (uid) => doc(db, 'users', uid, 'settings', 'plan');
 const appSettingsDoc = (uid) => doc(db, 'users', uid, 'settings', 'app');
+const aiSettingsDoc = (uid) => doc(db, 'users', uid, 'settings', 'ai');
 
 /**
  * Živě sleduje docházku i výběry. Callbacky dostávají kompletní pole dat.
@@ -161,4 +163,19 @@ export function applyOverrides(uid, ops) {
 
 export function deleteOverride(uid, date) {
   return deleteDoc(doc(overridesCol(uid), date));
+}
+
+/**
+ * Nastavení AI importu: { keys: {anthropic, openai, gemini}, provider, models: {provider: modelId} }.
+ * Načítá se jen na vyžádání (ne v subscribe), aby klíče nebyly v paměti bez potřeby.
+ * Offline vrátí verzi z cache Firestore.
+ */
+export async function loadAiSettings(uid) {
+  const snap = await getDoc(aiSettingsDoc(uid));
+  return snap.exists() ? snap.data() : {};
+}
+
+/** Sloučí změnu do nastavení AI (vlastní dokument – nepřepíše nastavení plánu). */
+export function saveAiSettings(uid, patch) {
+  return setDoc(aiSettingsDoc(uid), { ...patch, updatedAt: serverTimestamp() }, { merge: true });
 }

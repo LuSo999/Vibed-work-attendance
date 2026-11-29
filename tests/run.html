@@ -21,6 +21,8 @@
     import { runAll } from './node-shim.js';
     await import('./calc.test.js');
     await import('./plan.test.js');
+    await import('./ai-diff.test.js');
+    await import('./ai-providers.test.js');
     const list = document.getElementById('results');
     const { passed, failed } = await runAll(({ name, ok, err }) => {
       const li = document.createElement('li');

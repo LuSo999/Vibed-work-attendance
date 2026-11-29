@@ -1137,6 +1137,27 @@ async function main() {
     applyOverrides: (ops) => store.applyOverrides(state.user.uid, ops)
       .catch((e) => toast(t('toast.overridesFailed', { error: e.message }), 'error')),
   });
+  // Docházka z obrázku (AI): modul se načte až po klepnutí
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-open-ai]') || !state.user) return;
+    try {
+      const { openAiImport } = await import('./ai-import.js');
+      await openAiImport({
+        uid: () => state.user.uid,
+        records: () => state.records,
+        rules,
+        balanceWithout,
+        planMonth: getPlanMonth,
+        saveDays: (ops) => store.saveDays(state.user.uid, ops)
+          .catch((err) => toast(t('toast.saveFailed', { error: err.message }), 'error')),
+        loadAi: () => store.loadAiSettings(state.user.uid),
+        saveAi: (patch) => store.saveAiSettings(state.user.uid, patch),
+      });
+    } catch (err) {
+      console.error(err);
+      toast(t('ai.error.generic', { message: err.message }), 'error');
+    }
+  });
   initOnboarding({
     getState: () => ({
       settings: state.settings, records: records(), withdrawals: state.withdrawals, app: state.app,
