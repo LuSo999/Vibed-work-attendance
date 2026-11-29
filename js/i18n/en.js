@@ -761,4 +761,12 @@ export default {
   'ai.error.rateLimit': 'Provider limit exceeded. Try again in a moment. {message}',
   'ai.error.http': 'AI provider error ({status}): {message}',
   'ai.error.provider': 'Unknown AI provider.',
+  'ai.reason.busy': 'the previous model is overloaded or did not answer',
+  'ai.reason.failed': 'the previous model failed',
+  'ai.elapsed': '{seconds} s',
+  'ai.retrying': 'Trying {model}… ({reason})',
+  'ai.retryingSame': 'Trying {model} again… ({reason})',
+  'ai.answeredBy': 'Answered by the fallback model {model}.',
+  'ai.error.overloaded': 'The provider servers are overloaded and the fallback models did not help either. Try again in a moment. {message}',
+  'ai.error.timeout': 'The AI did not answer within {seconds} s. Try fewer images or another model.',
 };

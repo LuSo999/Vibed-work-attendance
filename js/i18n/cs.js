@@ -810,4 +810,12 @@ export default {
   'ai.error.rateLimit': 'Překročen limit poskytovatele. Zkuste to za chvíli. {message}',
   'ai.error.http': 'Chyba poskytovatele AI ({status}): {message}',
   'ai.error.provider': 'Neznámý poskytovatel AI.',
+  'ai.reason.busy': 'předchozí model je přetížený nebo neodpověděl',
+  'ai.reason.failed': 'předchozí model selhal',
+  'ai.elapsed': '{seconds} s',
+  'ai.retrying': 'Zkouším {model}… ({reason})',
+  'ai.retryingSame': 'Zkouším znovu {model}… ({reason})',
+  'ai.answeredBy': 'Odpověděl záložní model {model}.',
+  'ai.error.overloaded': 'Servery poskytovatele jsou přetížené a nepomohly ani záložní modely. Zkuste to za chvíli. {message}',
+  'ai.error.timeout': 'AI neodpověděla do {seconds} s. Zkuste méně obrázků nebo jiný model.',
 };

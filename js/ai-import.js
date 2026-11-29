@@ -13,7 +13,7 @@ import {
   normalizeExtracted, buildImportRows, updateRow, importOps, summarizeRows, IMPORT_STATUS,
 } from './ai-diff.js';
 import {
-  PROVIDERS, PROVIDER_IDS, listModels, extractAttendance, AiError,
+  PROVIDERS, PROVIDER_IDS, listModels, extractAttendance, buildAttempts, recommendedModel, AiError,
 } from './ai-providers.js';
 import {
   loadImage, renderForAi, thumbnail, previewUrl, clampCrop, isFullCrop, FULL_CROP, MAX_IMAGES,
@@ -133,7 +133,7 @@ async function renderModels({ reload = false } = {}) {
   sel.disabled = !models.length;
   if (!models.length) setError($('#ai-model-error'), t('ai.noModels'));
   const remembered = ai.models?.[provider];
-  const pick = [remembered, PROVIDERS[provider].defaultModel].find((id) => id && models.some((m) => m.id === id)) ?? models[0]?.id ?? '';
+  const pick = [remembered, recommendedModel(provider, models)].find((id) => id && models.some((m) => m.id === id)) ?? models[0]?.id ?? '';
   sel.value = pick;
   updateRunButton();
 }
@@ -278,6 +278,10 @@ function updateRunButton() {
   $('#ai-run').disabled = Boolean(busy) || !images.length || !ai.provider || !$('#ai-model').value;
 }
 
+let answeredBy = null; // pokus, který odpověděl (když to nebyl zvolený model)
+
+const attemptLabel = (a) => `${PROVIDERS[a.provider].label} · ${a.model}`;
+
 async function run() {
   const provider = ai.provider;
   const model = $('#ai-model').value;
@@ -285,20 +289,36 @@ async function run() {
   busy = new AbortController();
   updateRunButton();
   setError($('#ai-error'), null);
+  $('#ai-preview').hidden = true; // starý náhled by se pletl s novým během
   $('#ai-status').hidden = false;
   $('#ai-status-text').textContent = t('ai.processing', { count: images.length, provider: PROVIDERS[provider].label });
+  $('#ai-status-note').textContent = '';
+  const started = Date.now();
+  const tick = () => { $('#ai-status-time').textContent = t('ai.elapsed', { seconds: Math.round((Date.now() - started) / 1000) }); };
+  tick();
+  const timer = setInterval(tick, 1000);
   try {
     const payload = [];
     for (const img of images) payload.push(await renderForAi(img.source, img.crop));
     const { y, m } = ctx.planMonth();
-    const raw = await extractAttendance({
-      provider,
-      key: ai.keys[provider],
-      model,
+    // zvolený model, další modely téhož poskytovatele, pak ostatní poskytovatelé s klíčem
+    const attempts = buildAttempts({
+      provider, model, keys: ai.keys, models: Object.fromEntries(modelCache), remembered: ai.models,
+    });
+    const { raw, attempt } = await extractAttendance({
+      attempts,
+      keys: ai.keys,
       images: payload,
       context: { year: y, month: m, today: todayStr(), language: getLanguage() },
       signal: busy.signal,
+      onRetry({ attempt: a, retry, previous }) {
+        const why = t(previous?.transient ? 'ai.reason.busy' : 'ai.reason.failed');
+        $('#ai-status-note').textContent = retry > 0
+          ? t('ai.retryingSame', { model: attemptLabel(a), reason: why })
+          : t('ai.retrying', { model: attemptLabel(a), reason: why });
+      },
     });
+    answeredBy = attempt.provider === provider && attempt.model === model ? null : attempt;
     const result = normalizeExtracted(raw);
     warnings = result.warnings;
     if (result.dropped) warnings.push(t('ai.dropped', { count: result.dropped }));
@@ -311,6 +331,7 @@ async function run() {
       setError($('#ai-error'), errorText(err));
     }
   } finally {
+    clearInterval(timer);
     busy = null;
     $('#ai-status').hidden = true;
     updateRunButton();
@@ -382,9 +403,10 @@ function renderPreview() {
 
 function renderSummary() {
   const c = summarizeRows(rows);
-  $('#ai-summary').textContent = rows.length
+  const text = rows.length
     ? t('ai.summary', { count: rows.length, new: c.new, conflict: c.conflict, same: c.same, invalid: c.invalid })
     : t('ai.nothingFound');
+  $('#ai-summary').textContent = answeredBy ? `${text} ${t('ai.answeredBy', { model: attemptLabel(answeredBy) })}` : text;
 }
 
 function renderSaveButton() {
@@ -485,6 +507,7 @@ function init(context) {
     for (const id of PROVIDER_IDS) $('#form-ai-keys').elements[id].type = e.target.checked ? 'text' : 'password';
   });
   $('#ai-run').addEventListener('click', run);
+  $('#ai-cancel').addEventListener('click', () => busy?.abort());
   $('#ai-rows').addEventListener('change', onRowsChange);
   $('#ai-save').addEventListener('click', save);
   $('#ai-close').addEventListener('click', () => $('#dlg-ai').close());
