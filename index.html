@@ -859,7 +859,7 @@
   </dialog>
 
   <!-- ===== Docházka z obrázku (AI) ===== -->
-  <dialog id="dlg-ai" class="sheet w-full max-w-2xl rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:ai.title">
+  <dialog id="dlg-ai" class="sheet overscroll-contain w-full max-w-2xl rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl dark:bg-slate-950 dark:text-slate-100" data-i18n-attr="aria-label:ai.title">
     <div class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 pb-3 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <span class="sheet-grip" data-sheet-grip aria-hidden="true"></span>
       <div class="flex items-center gap-3">
@@ -937,18 +937,18 @@
       </section>
     </div>
 
-    <div id="ai-crop" class="space-y-3 p-4 sm:p-5" hidden>
+    <div id="ai-crop" class="space-y-3 px-4 pt-4 sm:px-5 sm:pt-5" hidden>
       <p class="text-sm text-slate-600 dark:text-slate-300" data-i18n="ai.cropHint"></p>
       <div id="ai-crop-stage" class="relative mx-auto w-fit touch-none select-none">
-        <img id="ai-crop-img" alt="" class="block max-h-[60vh] max-w-full" draggable="false">
+        <img id="ai-crop-img" alt="" class="block max-h-[50vh] max-w-full" draggable="false">
         <div id="ai-crop-box" class="absolute cursor-move rounded-sm border-2 border-indigo-500 shadow-[0_0_0_9999px_rgb(15_23_42/.55)]">
-          <span data-crop-handle="nw" class="absolute -left-2.5 -top-2.5 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-indigo-600"></span>
-          <span data-crop-handle="ne" class="absolute -right-2.5 -top-2.5 h-5 w-5 cursor-nesw-resize rounded-full border-2 border-white bg-indigo-600"></span>
-          <span data-crop-handle="sw" class="absolute -bottom-2.5 -left-2.5 h-5 w-5 cursor-nesw-resize rounded-full border-2 border-white bg-indigo-600"></span>
-          <span data-crop-handle="se" class="absolute -bottom-2.5 -right-2.5 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-indigo-600"></span>
+          <span data-crop-handle="nw" class="absolute -left-5 -top-5 cursor-nwse-resize flex h-10 w-10 items-center justify-center"><span class="pointer-events-none h-5 w-5 rounded-full border-2 border-white bg-indigo-600 shadow"></span></span>
+          <span data-crop-handle="ne" class="absolute -right-5 -top-5 cursor-nesw-resize flex h-10 w-10 items-center justify-center"><span class="pointer-events-none h-5 w-5 rounded-full border-2 border-white bg-indigo-600 shadow"></span></span>
+          <span data-crop-handle="sw" class="absolute -bottom-5 -left-5 cursor-nesw-resize flex h-10 w-10 items-center justify-center"><span class="pointer-events-none h-5 w-5 rounded-full border-2 border-white bg-indigo-600 shadow"></span></span>
+          <span data-crop-handle="se" class="absolute -bottom-5 -right-5 cursor-nwse-resize flex h-10 w-10 items-center justify-center"><span class="pointer-events-none h-5 w-5 rounded-full border-2 border-white bg-indigo-600 shadow"></span></span>
         </div>
       </div>
-      <div class="flex flex-wrap justify-end gap-2">
+      <div class="sticky bottom-0 -mx-4 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:px-5 dark:border-slate-800 dark:bg-slate-950/95">
         <button id="ai-crop-reset" type="button" class="btn-ghost mr-auto" data-i18n="ai.wholeImage"></button>
         <button id="ai-crop-cancel" type="button" class="btn-soft" data-i18n="common.cancel"></button>
         <button id="ai-crop-done" type="button" class="btn-primary" data-i18n="ai.cropDone"></button>

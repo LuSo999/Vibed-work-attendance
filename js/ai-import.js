@@ -188,6 +188,7 @@ async function openCrop(id) {
   $('#ai-crop-img').src = cropping.url;
   $('#ai-main').hidden = true;
   $('#ai-crop').hidden = false;
+  $('#dlg-ai').scrollTop = 0; // editor začíná nahoře, tlačítka jsou v lepivé liště dole
   renderCropBox();
 }
 
@@ -216,6 +217,11 @@ function renderCropBox() {
 /** Tažení výřezu: uvnitř = posun, roh = změna velikosti, mimo = nový obdélník. */
 function initCropDrag() {
   const stage = $('#ai-crop-stage');
+  // iOS Safari nerespektuje CSS touch-action: none – bez zrušení touch událostí prst posouvá
+  // stránku/dialog a pointer události skončí pointercancel. Listener musí být non-passive.
+  const blockScroll = (e) => { if (cropping) e.preventDefault(); };
+  stage.addEventListener('touchstart', blockScroll, { passive: false });
+  stage.addEventListener('touchmove', blockScroll, { passive: false });
   stage.addEventListener('pointerdown', (e) => {
     if (!cropping) return;
     e.preventDefault();
