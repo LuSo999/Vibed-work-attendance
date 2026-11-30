@@ -219,6 +219,8 @@ export default {
   'month.used': 'Čerpáno',
   'month.invalid': 'neplatné',
   'month.inProgress': 'probíhá',
+  'month.timeCleared': '{field} smazán',
+  'month.legendTimes': 'Klepnutím na příchod nebo odchod ho přepíšete: u proběhlých dnů a dneška v docházce, u budoucích dnů jako pevný čas výjimky plánu. Klepnutím jinam na řádek otevřete celý den.',
 
   // Dialog dne
   'day.absenceHours': 'Nepřítomnost (h)',

@@ -139,8 +139,7 @@ function commit(value) {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function openPicker(input, optional) {
-  const label = labelOf(input);
+function openPicker(input, optional, label = labelOf(input)) {
   if (!dlg) buildDialog();
   const value = valueDesc.get.call(input);
   let [h, m] = value ? value.split(':').map(Number) : [NaN, NaN];
@@ -154,6 +153,23 @@ function openPicker(input, optional) {
   render();
   dlg.showModal();
   dlg.querySelector('[data-act="ok"]').focus();
+}
+
+/**
+ * Otevře výběr času bez formuláře (např. klik na čas v tabulce měsíce).
+ * @returns {Promise<string|null>} 'HH:MM', '' (vymazáno) nebo null (zrušeno / beze změny)
+ */
+export function pickTime({ value = '', label = t('field.time'), optional = true } = {}) {
+  if (!dlg) buildDialog();
+  const input = document.createElement('input');
+  valueDesc.set.call(input, value ?? '');
+  return new Promise((resolve) => {
+    let result = null;
+    // commit() vyvolá 'change' synchronně, událost 'close' dialogu přijde až po ní
+    input.addEventListener('change', () => { result = valueDesc.get.call(input); });
+    dlg.addEventListener('close', () => resolve(result), { once: true });
+    openPicker(input, optional, label);
+  });
 }
 
 // ---------------------------------------------------------------------------

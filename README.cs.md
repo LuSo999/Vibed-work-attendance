@@ -19,7 +19,7 @@ HTML + Vanilla JS (ES moduly), Firebase (Authentication + Firestore), TailwindCS
   Fond i přestávku si každý uživatel může změnit v nastavení.
 - **Typy dnů:** Pracovní, Dovolená, Nemoc, Lékař (započtou 8 h, netvoří přesčas) a Náhradní volno (započte 8 h a odečte 8 h z banky).
 - **Banka přesčasů:** součet denních přesčasů (mohou být i záporné) minus čerpání. Výběr náhradního volna po hodinách, nad zůstatek nelze vybrat.
-- **Měsíc** (skutečnost i plán na jedné stránce): fond (pracovní dny × 8 h, bez víkendů a **státních svátků ČR**), odpracováno, přesčas, předpoklad a úprava jednotlivých dnů.
+- **Měsíc** (skutečnost i plán na jedné stránce): fond (pracovní dny × 8 h, bez víkendů a **státních svátků ČR**), odpracováno, přesčas, předpoklad a úprava jednotlivých dnů. Klepnutím na příchod nebo odchod v tabulce ho rovnou přepíšeš (proběhlé dny a dnešek v docházce, budoucí dny jako pevný čas výjimky plánu).
 - **Dovolená / nemoc od–do:** celé dny nepřítomnosti v rozsahu jedním zápisem (víkendy a svátky se přeskočí, ručně zapsaná docházka zůstane, jde vrátit).
 - **Docházka z obrázku (AI):** vyfotit nebo nahrát screenshoty (i více najednou), u každého obrázku volitelně označit oblast ke čtení, vybrat Claude, ChatGPT nebo Gemini a model dostupný pod vaším API klíčem. Výsledkem je náhled ke schválení: nové dny, dny shodné s tabulkou, **konflikty** s tím, co už je zapsané (s uloženou hodnotou), a chybné řádky. Hodnoty jde před uložením opravit, uložení jde vrátit. Obrázky jdou jen vybranému poskytovateli a nikam se neukládají; API klíče jsou uložené u účtu ve Firestore.
 - Práce o víkendu nebo ve svátek má fond 0 h, celá odpracovaná doba je tedy přesčas.

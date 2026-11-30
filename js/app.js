@@ -6,7 +6,7 @@ import {
   monthSummary, bankBalance, validateDay, validateWithdrawal, formatMinutes, parseTime, configureHolidays,
 } from './calc.js';
 import { buildMonthCsv, downloadCsv } from './csv.js';
-import { enhanceTimeInputs, refreshTimeInputs } from './time24.js';
+import { enhanceTimeInputs, refreshTimeInputs, pickTime } from './time24.js';
 import {
   normalizeSettings, rulesFromSettings, buildMonthPlan, fillRecord, holidayChangeImpact, bankZeroing, dayProgress,
   balanceMonth,
@@ -454,6 +454,22 @@ async function onClock(kind, { date = $('#entry-date').value, time = $('#entry-t
   savedWithUndo(t(kind === 'arrival' ? 'entry.arrivalSaved' : 'entry.departureSaved', { time }), date, existing);
   state.timeTouched = false;
   refreshTime();
+}
+
+/**
+ * Přepíše příchod nebo odchod dne přímo z tabulky měsíce (klik na čas).
+ * Typ dne zůstane (i částečná nepřítomnost); bez záznamu vznikne pracovní den.
+ */
+async function editRecordTime(date, field, suggested = null) {
+  const existing = state.records.get(date);
+  const value = await pickTime({ value: existing?.[field] ?? suggested ?? '', label: `${t(`field.${field}`)} · ${formatDateShort(date)}` });
+  if (value === null) return;
+  const base = existing ? { ...existing } : { date, type: DAY_TYPES.WORK, arrival: null, departure: null, note: '' };
+  const record = { ...base, [field]: value || null, filled: false };
+  const err = saveRecord(record);
+  if (err) return toast(err, 'error');
+  const key = field === 'arrival' ? 'entry.arrivalSaved' : 'entry.departureSaved';
+  savedWithUndo(value ? t(key, { time: value }) : t('month.timeCleared', { field: t(`field.${field}`) }), date, existing);
 }
 
 /** Nenápadné potvrzení zápisu s odkazem „Zpět“, který vrátí předchozí stav dne. */
@@ -1126,6 +1142,7 @@ async function main() {
     saveDays: (ops) => store.saveDays(state.user.uid, ops)
       .catch((e) => toast(t('toast.saveFailed', { error: e.message }), 'error')),
     openDayDialog,
+    editRecordTime,
     changeLanguage,
     saveHolidays,
     saveSettings: (s) => store.saveSettings(state.user.uid, s)

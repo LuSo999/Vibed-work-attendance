@@ -217,6 +217,8 @@ export default {
   'month.used': 'Used',
   'month.invalid': 'invalid',
   'month.inProgress': 'in progress',
+  'month.timeCleared': '{field} cleared',
+  'month.legendTimes': 'Tap an arrival or departure to change it: past days and today change the attendance, future days get it as a fixed time in a plan exception. Tap elsewhere in the row to open the whole day.',
 
   // Day dialog
   'day.absenceHours': 'Absence (h)',

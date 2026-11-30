@@ -3,7 +3,7 @@
 // - CDN (Tailwind, Firebase SDK – pevné verze v URL): cache-first
 // - Firestore / Auth API: neřeší se, offline data obsluhuje Firestore SDK samo
 // - API poskytovatelů AI (import z obrázku): neřeší se, jdou vždy přímo na síť
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CACHE = `dochazka-${VERSION}`;
 
 const SHELL = [

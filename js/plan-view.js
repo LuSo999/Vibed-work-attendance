@@ -11,7 +11,7 @@ import {
   bulkRelaxAnchor, anchorRelaxSuggestion, absenceRange,
 } from './plan.js';
 import { haptic, reveal, swipeable } from './motion.js';
-import { enhanceTimeInputs } from './time24.js';
+import { enhanceTimeInputs, pickTime } from './time24.js';
 import {
   t, tr, weekdayName, weekdayShort, formatMonthYear, formatDayMonth, onLanguageChange,
 } from './i18n.js';
@@ -412,6 +412,9 @@ function timeText(actual, planned) {
   return '<span class="text-slate-300 dark:text-slate-600">··</span>';
 }
 
+/** Čas, na který jde klepnout a přepsat ho (klik zachytí #plan-days dřív než otevření dne). */
+const editable = (field, html) => `<span data-edit-time="${field}" class="-mx-1 cursor-pointer rounded-md px-1 py-0.5 underline decoration-slate-300 decoration-dotted underline-offset-4 hover:bg-indigo-100 hover:decoration-indigo-400 dark:decoration-slate-600 dark:hover:bg-indigo-900/60">${html}</span>`;
+
 /** Řádek časů dne: skutečnost, plán, nebo povolené okno při vypnuté kotvě. */
 function timesLine(d) {
   if (d.kind === 'absence' || (d.kind === 'off' && !d.record)) return '';
@@ -422,7 +425,7 @@ function timesLine(d) {
   const lv = d.window ? `<span class="italic text-slate-500 dark:text-slate-400">${escapeHtml(t('table.leaveFrom', { time: d.window.leaveFrom }))}</span>`
     : timeText(r?.departure, planned ? d.plannedLeave : null);
   if (!r?.arrival && !planned) return '';
-  return `<span class="tabular text-[15px]">${arr} <span class="text-slate-300 dark:text-slate-600">–</span> ${lv}</span>`;
+  return `<span class="tabular text-[15px]">${editable('arrival', arr)} <span class="text-slate-300 dark:text-slate-600">–</span> ${editable('departure', lv)}</span>`;
 }
 
 /** Skutečnost: započtené hodiny a změna banky (zeleně přidáno, červeně ubráno). */
@@ -673,6 +676,50 @@ function openBulkFill() {
     if (errors.length) toast(t('fill.someFailed', { errors: errors.join('; ') }), 'error');
     else toast(t('fill.done', { count: list.length }));
   }, { once: true });
+}
+
+// ---------------------------------------------------------------------------
+// Přepsání času klepnutím v tabulce
+// ---------------------------------------------------------------------------
+const timeLabel = (field, date) => `${t(`field.${field}`)} · ${formatDateShort(date)}`;
+
+/**
+ * Proběhlý den a dnešek přepisují docházku, budoucí den výjimku plánu (pevný příchod/odchod).
+ * @returns {boolean} false = čas tu přepsat nejde, řádek se otevře jako dřív
+ */
+function editTime(d, field) {
+  if (!d) return false;
+  const today = todayStr();
+  const planned = field === 'arrival' ? d.arrival : d.plannedLeave;
+  if (d.date <= today) {
+    ctx.editRecordTime(d.date, field, planned);
+    return true;
+  }
+  if (!canEditOverride(d, today)) return false;
+  editOverrideTime(d, field, planned);
+  return true;
+}
+
+async function editOverrideTime(d, field, planned) {
+  const key = field === 'arrival' ? 'arriveAt' : 'leaveAt';
+  const { overrides, settings } = ctx.getState();
+  const current = overrides.find((o) => o.date === d.date);
+  const value = await pickTime({ value: current?.[key] ?? planned ?? '', label: timeLabel(field, d.date) });
+  if (value === null) return;
+  const ov = {
+    date: d.date, absenceType: null, absenceHours: null, arriveAt: null, leaveAt: null,
+    workedHours: null, clearFixed: null, anchorStrength: null, note: '', ...current, [key]: value || null,
+  };
+  if (isEmptyOverride(ov)) {
+    ctx.deleteOverride(d.date);
+    toast(t('ov.deleted'));
+    return;
+  }
+  const { error, warnings } = validateOverride(ov, settings);
+  if (error) return toast(tr(error), 'error');
+  ctx.saveOverride(ov);
+  markFlash([d.date]);
+  toast(t(warnings.length ? 'ov.savedWarnings' : 'ov.saved'));
 }
 
 // ---------------------------------------------------------------------------
@@ -1046,6 +1093,8 @@ export function initPlanView(context) {
     if (!row) return;
     const date = row.dataset.planDate;
     const d = currentPlan().days.find((x) => x.date === date);
+    const timeEl = e.target.closest('[data-edit-time]');
+    if (timeEl && editTime(d, timeEl.dataset.editTime)) return;
     if (canEditOverride(d, todayStr())) openOverrideDialog(date);
     else ctx.openDayDialog(date);
   });
